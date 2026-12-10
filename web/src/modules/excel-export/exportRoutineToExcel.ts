@@ -1,0 +1,397 @@
+import ExcelJS from "exceljs";
+import type { FullRoutine } from "@/modules/routines/types";
+
+const COLORS = {
+  navyDark: "FF1B365D",
+  navyMedium: "FF2C5282",
+  sectionBg: "FFE6EEF8",
+  headerBg: "FFEDF2F7",
+  white: "FFFFFFFF",
+  zebraBg: "FFF8FAFC",
+  borderLight: "FFCBD5E1",
+  borderAccent: "FF2C5282",
+  textDark: "FF0F172A",
+  textMuted: "FF475569",
+};
+
+const COL_WIDTHS = [32, 22, 10, 14, 13, 13, 34];
+
+function estimateRowHeight(
+  texts: string[],
+  widths: number[],
+  minHeight = 22,
+  lineHeight = 16
+): number {
+  let maxLines = 1;
+  for (let i = 0; i < texts.length; i++) {
+    const raw = (texts[i] ?? "").trim();
+    if (!raw) continue;
+    const colWidth = Math.max(widths[i] ?? 20, 8);
+    const paragraphs = raw.split(/\r?\n/);
+    let totalLines = 0;
+    for (const p of paragraphs) {
+      totalLines += Math.max(1, Math.ceil(p.length / Math.max(colWidth - 2, 6)));
+    }
+    if (totalLines > maxLines) maxLines = totalLines;
+  }
+  return Math.max(minHeight, maxLines * lineHeight + 8);
+}
+
+function estimateMergedBlockHeight(text: string, minHeight = 36): number {
+  const totalWidth = COL_WIDTHS.reduce((sum, w) => sum + w, 0) - 6;
+  return estimateRowHeight([text], [totalWidth], minHeight, 16);
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+const THIN_BORDER: Partial<ExcelJS.Borders> = {
+  top: { style: "thin", color: { argb: COLORS.borderLight } },
+  bottom: { style: "thin", color: { argb: COLORS.borderLight } },
+  left: { style: "thin", color: { argb: COLORS.borderLight } },
+  right: { style: "thin", color: { argb: COLORS.borderLight } },
+};
+
+export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Rutinas Rugby Provin";
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet("Rutina", {
+    views: [{ showGridLines: true }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      margins: {
+        left: 0.4,
+        right: 0.4,
+        top: 0.5,
+        bottom: 0.5,
+        header: 0.25,
+        footer: 0.25,
+      },
+    },
+  });
+
+  sheet.columns = COL_WIDTHS.map((width) => ({ width }));
+
+  // A. ENCABEZADO PRINCIPAL
+  const titleRow = sheet.addRow([routine.name.toUpperCase()]);
+  sheet.mergeCells(`A${titleRow.number}:G${titleRow.number}`);
+  titleRow.height = 34;
+  const titleCell = titleRow.getCell(1);
+  titleCell.font = {
+    name: "Calibri",
+    size: 16,
+    bold: true,
+    color: { argb: COLORS.white },
+  };
+  titleCell.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: COLORS.navyDark },
+  };
+  titleCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+
+  const athleteDisplay =
+    routine.assignedUser?.name || routine.clientName || "Sin asignar";
+
+  const metaRow1 = sheet.addRow([
+    "Deportista:",
+    athleteDisplay,
+    "",
+    "Objetivo:",
+    routine.goal || "—",
+    "Fecha:",
+    formatDate(routine.createdAt),
+  ]);
+  sheet.mergeCells(`B${metaRow1.number}:C${metaRow1.number}`);
+  metaRow1.height = 24;
+
+  [1, 4, 6].forEach((colIdx) => {
+    const cell = metaRow1.getCell(colIdx);
+    cell.font = {
+      name: "Calibri",
+      size: 10,
+      bold: true,
+      color: { argb: COLORS.navyDark },
+    };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: COLORS.sectionBg },
+    };
+    cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  });
+
+  [2, 5, 7].forEach((colIdx) => {
+    const cell = metaRow1.getCell(colIdx);
+    cell.font = {
+      name: "Calibri",
+      size: 10,
+      color: { argb: COLORS.textDark },
+    };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: COLORS.white },
+    };
+    cell.alignment = {
+      vertical: "middle",
+      horizontal: "left",
+      wrapText: true,
+      indent: 1,
+    };
+  });
+
+  for (let c = 1; c <= 7; c++) metaRow1.getCell(c).border = THIN_BORDER;
+
+  // B. ENTRADA EN CALOR
+  sheet.addRow([]).height = 8;
+  const warmupHeader = sheet.addRow(["ENTRADA EN CALOR"]);
+  sheet.mergeCells(`A${warmupHeader.number}:G${warmupHeader.number}`);
+  warmupHeader.height = 24;
+  warmupHeader.getCell(1).font = {
+    name: "Calibri",
+    size: 11,
+    bold: true,
+    color: { argb: COLORS.navyDark },
+  };
+  warmupHeader.getCell(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: COLORS.sectionBg },
+  };
+  warmupHeader.getCell(1).alignment = {
+    vertical: "middle",
+    horizontal: "left",
+    indent: 1,
+  };
+  for (let c = 1; c <= 7; c++) warmupHeader.getCell(c).border = THIN_BORDER;
+
+  const warmupText =
+    routine.warmupNotes.trim() || "Sin indicaciones de entrada en calor.";
+  const warmupBody = sheet.addRow([warmupText]);
+  sheet.mergeCells(`A${warmupBody.number}:G${warmupBody.number}`);
+  warmupBody.height = estimateMergedBlockHeight(warmupText, 32);
+  warmupBody.getCell(1).font = {
+    name: "Calibri",
+    size: 10,
+    color: { argb: COLORS.textDark },
+  };
+  warmupBody.getCell(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: COLORS.white },
+  };
+  warmupBody.getCell(1).alignment = {
+    vertical: "top",
+    horizontal: "left",
+    wrapText: true,
+    indent: 1,
+  };
+  for (let c = 1; c <= 7; c++) warmupBody.getCell(c).border = THIN_BORDER;
+
+  // C. ANOTACIONES GENERALES
+  sheet.addRow([]).height = 8;
+  const notesHeader = sheet.addRow(["ANOTACIONES GENERALES"]);
+  sheet.mergeCells(`A${notesHeader.number}:G${notesHeader.number}`);
+  notesHeader.height = 24;
+  notesHeader.getCell(1).font = {
+    name: "Calibri",
+    size: 11,
+    bold: true,
+    color: { argb: COLORS.navyDark },
+  };
+  notesHeader.getCell(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: COLORS.sectionBg },
+  };
+  notesHeader.getCell(1).alignment = {
+    vertical: "middle",
+    horizontal: "left",
+    indent: 1,
+  };
+  for (let c = 1; c <= 7; c++) notesHeader.getCell(c).border = THIN_BORDER;
+
+  const generalText =
+    routine.generalNotes.trim() || "Sin anotaciones generales.";
+  const notesBody = sheet.addRow([generalText]);
+  sheet.mergeCells(`A${notesBody.number}:G${notesBody.number}`);
+  notesBody.height = estimateMergedBlockHeight(generalText, 32);
+  notesBody.getCell(1).font = {
+    name: "Calibri",
+    size: 10,
+    color: { argb: COLORS.textDark },
+  };
+  notesBody.getCell(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: COLORS.white },
+  };
+  notesBody.getCell(1).alignment = {
+    vertical: "top",
+    horizontal: "left",
+    wrapText: true,
+    indent: 1,
+  };
+  for (let c = 1; c <= 7; c++) notesBody.getCell(c).border = THIN_BORDER;
+
+  // D. DÍAS DE ENTRENAMIENTO
+  const TABLE_HEADERS = [
+    "EJERCICIO",
+    "OBJETIVO",
+    "SERIES",
+    "REPETICIONES",
+    "DESCANSO",
+    "PESO",
+    "OBSERVACIONES",
+  ];
+
+  routine.days.forEach((day, dayIndex) => {
+    sheet.addRow([]).height = 12;
+
+    const dayLabel = day.name.toUpperCase().startsWith("DÍA")
+      ? day.name.toUpperCase()
+      : `DÍA ${dayIndex + 1} — ${day.name.toUpperCase()}`;
+
+    const dayRow = sheet.addRow([dayLabel]);
+    sheet.mergeCells(`A${dayRow.number}:G${dayRow.number}`);
+    dayRow.height = 26;
+    dayRow.getCell(1).font = {
+      name: "Calibri",
+      size: 11,
+      bold: true,
+      color: { argb: COLORS.white },
+    };
+    dayRow.getCell(1).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: COLORS.navyMedium },
+    };
+    dayRow.getCell(1).alignment = {
+      vertical: "middle",
+      horizontal: "left",
+      indent: 1,
+    };
+
+    const headerRow = sheet.addRow(TABLE_HEADERS);
+    headerRow.height = 24;
+    headerRow.eachCell((cell, colNumber) => {
+      cell.font = {
+        name: "Calibri",
+        size: 10,
+        bold: true,
+        color: { argb: COLORS.navyDark },
+      };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: COLORS.headerBg },
+      };
+      cell.alignment = {
+        vertical: "middle",
+        horizontal: colNumber >= 3 && colNumber <= 6 ? "center" : "left",
+        wrapText: true,
+      };
+      cell.border = {
+        ...THIN_BORDER,
+        bottom: { style: "medium", color: { argb: COLORS.borderAccent } },
+      };
+    });
+
+    if (day.exercises.length === 0) {
+      const emptyRow = sheet.addRow(["Sin ejercicios cargados en este día"]);
+      sheet.mergeCells(`A${emptyRow.number}:G${emptyRow.number}`);
+      emptyRow.height = 22;
+      emptyRow.getCell(1).font = {
+        name: "Calibri",
+        size: 10,
+        italic: true,
+        color: { argb: COLORS.textMuted },
+      };
+      emptyRow.getCell(1).alignment = {
+        vertical: "middle",
+        horizontal: "left",
+        indent: 1,
+      };
+      for (let c = 1; c <= 7; c++) emptyRow.getCell(c).border = THIN_BORDER;
+      return;
+    }
+
+    day.exercises.forEach((ex, idx) => {
+      const combinedNotes = [ex.notes, ex.specialInstructions]
+        .map((s) => s?.trim())
+        .filter(Boolean)
+        .join("\n");
+
+      const values = [
+        ex.exerciseNameSnapshot,
+        ex.objective || "",
+        ex.sets || "",
+        ex.reps || "",
+        ex.rest || "",
+        ex.weight || "",
+        combinedNotes,
+      ];
+
+      const row = sheet.addRow(values);
+      row.height = estimateRowHeight(values, COL_WIDTHS, 24, 15);
+      const fillArgb = idx % 2 === 1 ? COLORS.zebraBg : COLORS.white;
+
+      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        cell.font = {
+          name: "Calibri",
+          size: 10,
+          bold: colNumber === 1,
+          color: { argb: COLORS.textDark },
+        };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: fillArgb },
+        };
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: colNumber >= 3 && colNumber <= 6 ? "center" : "left",
+          wrapText: true,
+        };
+        cell.border = THIN_BORDER;
+      });
+    });
+  });
+
+  return workbook;
+}
+
+export async function downloadRoutineExcel(routine: FullRoutine): Promise<void> {
+  const workbook = buildRoutineWorkbook(routine);
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const safeName = routine.name
+    .toLowerCase()
+    .replace(/[^a-z0-9áéíóúñ]+/gi, "-")
+    .replace(/^-+|-+$/g, "");
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${safeName || "rutina"}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
