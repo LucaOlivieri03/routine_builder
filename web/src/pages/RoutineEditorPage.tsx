@@ -28,39 +28,29 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
 import type { AppUser } from "@/lib/auth-client";
+import { fetchUsers } from "@/modules/users/client";
 import { fetchExercises, type Exercise } from "@/modules/exercises/types";
 import {
-  addRoutineDay,
-  addSessionExercise,
-  deleteRoutineDay,
-  deleteSessionExercise,
   duplicateRoutine,
-  duplicateRoutineDay,
-  duplicateSessionExercise,
   fetchRoutine,
-  renameRoutineDay,
-  reorderRoutineDays,
-  reorderSessionExercises,
-  updateRoutine,
-  updateSessionExercise,
   type FullRoutine,
   type RoutineDay,
   type SessionExercise,
 } from "@/modules/routines/types";
+import {
+  createHttpRoutinePersistence,
+  createRoutineEditor,
+  type EditableExerciseField,
+  type RoutineEditor,
+  type RoutineMetadataPatch,
+  type SaveStatus,
+} from "@/modules/routines/routineEditor";
+import { exportRoutineToExcel } from "@/modules/excel-export";
 import { ExercisePickerModal } from "@/components/ExercisePickerModal";
 import { SearchableCombobox } from "@/components/SearchableCombobox";
 
-type SaveStatus = "idle" | "saving" | "saved" | "error";
-
-type EditableField =
-  | "objective"
-  | "sets"
-  | "reps"
-  | "rest"
-  | "weight"
-  | "notes";
+type EditableField = EditableExerciseField;
 
 interface SortableExerciseRowProps {
   item: SessionExercise;
@@ -561,9 +551,7 @@ export function RoutineEditorPage() {
     | null
   >(null);
 
-  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
-    new Map()
-  );
+  const editorRef = useRef<RoutineEditor | null>(null);
 
   const daySensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -583,17 +571,29 @@ export function RoutineEditorPage() {
   useEffect(() => {
     if (!id) return;
     let active = true;
+    let unsubscribe: (() => void) | null = null;
     setLoading(true);
+
     Promise.all([
       fetchRoutine(id),
       fetchExercises({ sort: "asc" }),
-      apiFetch<{ users: AppUser[] }>("/api/users").catch(() => ({ users: [] })),
+      fetchUsers().catch(() => [] as AppUser[]),
     ])
-      .then(([r, exList, usersData]) => {
+      .then(([r, exList, usersList]) => {
         if (!active) return;
-        setRoutine(r);
+        const editor = createRoutineEditor({
+          initialRoutine: r,
+          persistence: createHttpRoutinePersistence(),
+        });
+        editorRef.current = editor;
+        setRoutine(editor.getState().routine);
+        setSaveStatus(editor.getState().saveStatus);
+        unsubscribe = editor.subscribe((next) => {
+          setRoutine(next.routine);
+          setSaveStatus(next.saveStatus);
+        });
         setLibrary(exList);
-        setUsers(usersData.users);
+        setUsers(usersList);
       })
       .catch((err) => {
         if (!active) return;
@@ -607,115 +607,52 @@ export function RoutineEditorPage() {
 
     return () => {
       active = false;
-      timersRef.current.forEach((t) => clearTimeout(t));
+      unsubscribe?.();
+      void editorRef.current?.dispose();
+      editorRef.current = null;
     };
   }, [id]);
 
-  function scheduleSave(key: string, fn: () => Promise<void>) {
-    setSaveStatus("saving");
-    const existing = timersRef.current.get(key);
-    if (existing) clearTimeout(existing);
-    const timer = setTimeout(async () => {
-      try {
-        await fn();
-        setSaveStatus("saved");
-      } catch {
-        setSaveStatus("error");
-      }
-    }, 550);
-    timersRef.current.set(key, timer);
-  }
-
-  function handleRoutineFieldChange(
-    patch: Partial<{
-      name: string;
-      clientName: string;
-      assignedUserId: string | null;
-      goal: string;
-      warmupNotes: string;
-      generalNotes: string;
-      isTemplate: boolean;
-    }>
-  ) {
-    if (!routine) return;
+  function handleRoutineFieldChange(patch: RoutineMetadataPatch) {
+    const editor = editorRef.current;
+    if (!editor) return;
     const assignedUser =
       patch.assignedUserId !== undefined
         ? users.find((u) => u.id === patch.assignedUserId) ?? null
-        : routine.assignedUser;
-
-    setRoutine({
-      ...routine,
-      ...patch,
-      assignedUser: assignedUser
+        : undefined;
+    editor.updateRoutineFields(
+      patch,
+      assignedUser
         ? {
             id: assignedUser.id,
             name: assignedUser.name,
             email: assignedUser.email,
           }
-        : null,
-    });
-
-    const key = `routine-${Object.keys(patch).join(",")}`;
-    scheduleSave(key, async () => {
-      await updateRoutine(routine.id, patch);
-    });
+        : assignedUser
+    );
   }
 
-  async function handleAddDay() {
-    if (!routine) return;
-    setSaveStatus("saving");
-    try {
-      const day = await addRoutineDay(
-        routine.id,
-        `Día ${routine.days.length + 1}`
-      );
-      setRoutine({ ...routine, days: [...routine.days, day] });
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    }
+  function handleAddDay() {
+    void editorRef.current?.addDay();
   }
 
   function handleRenameDay(dayId: string, name: string) {
-    if (!routine) return;
-    setRoutine({
-      ...routine,
-      days: routine.days.map((d) => (d.id === dayId ? { ...d, name } : d)),
-    });
-    if (!name.trim()) return;
-    scheduleSave(`day-${dayId}`, async () => {
-      await renameRoutineDay(routine.id, dayId, name.trim());
-    });
+    editorRef.current?.renameDay(dayId, name);
   }
 
-  async function handleDuplicateDay(dayId: string) {
-    if (!routine) return;
-    setSaveStatus("saving");
-    try {
-      const updated = await duplicateRoutineDay(routine.id, dayId);
-      setRoutine(updated);
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    }
+  function handleDuplicateDay(dayId: string) {
+    void editorRef.current?.duplicateDay(dayId);
   }
 
-  async function handleDeleteDay(dayId: string) {
-    if (!routine) return;
-    const ok = window.confirm("¿Eliminar este día y todos sus ejercicios?");
-    if (!ok) return;
-    setSaveStatus("saving");
-    try {
-      const updated = await deleteRoutineDay(routine.id, dayId);
-      setRoutine(updated);
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    }
+  function handleDeleteDay(dayId: string) {
+    if (!editorRef.current) return;
+    if (!window.confirm("¿Eliminar este día y todos sus ejercicios?")) return;
+    void editorRef.current.deleteDay(dayId);
   }
 
-  async function handleDayDragEnd(event: DragEndEvent) {
-    if (!routine) return;
+  function handleDayDragEnd(event: DragEndEvent) {
+    const editor = editorRef.current;
+    if (!editor || !routine) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const oldIndex = routine.days.findIndex((d) => d.id === active.id);
@@ -723,80 +660,26 @@ export function RoutineEditorPage() {
     if (oldIndex === -1 || newIndex === -1) return;
 
     const reordered = arrayMove(routine.days, oldIndex, newIndex);
-    setRoutine({ ...routine, days: reordered });
-    setSaveStatus("saving");
-    try {
-      const updated = await reorderRoutineDays(
-        routine.id,
-        reordered.map((d) => d.id)
-      );
-      setRoutine(updated);
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    }
+    void editor.reorderDays(reordered.map((d) => d.id));
   }
 
-  async function handlePickerSelect(exercise: Exercise) {
-    if (!routine || !pickerState) return;
+  function handlePickerSelect(exercise: Exercise) {
+    const editor = editorRef.current;
+    if (!editor || !pickerState) return;
     const currentPicker = pickerState;
     setPickerState(null);
-    setSaveStatus("saving");
 
-    try {
-      if (currentPicker.mode === "add") {
-        const created = await addSessionExercise(
-          routine.id,
-          currentPicker.dayId,
-          {
-            exerciseId: exercise.id,
-            exerciseNameSnapshot: exercise.name,
-            objective: exercise.category,
-          }
-        );
-        setRoutine((prev) =>
-          prev
-            ? {
-                ...prev,
-                days: prev.days.map((d) =>
-                  d.id === currentPicker.dayId
-                    ? { ...d, exercises: [...d.exercises, created] }
-                    : d
-                ),
-              }
-            : prev
-        );
-      } else {
-        const updated = await updateSessionExercise(
-          routine.id,
-          currentPicker.dayId,
-          currentPicker.item.id,
-          {
-            exerciseId: exercise.id,
-            exerciseNameSnapshot: exercise.name,
-          }
-        );
-        setRoutine((prev) =>
-          prev
-            ? {
-                ...prev,
-                days: prev.days.map((d) =>
-                  d.id === currentPicker.dayId
-                    ? {
-                        ...d,
-                        exercises: d.exercises.map((item) =>
-                          item.id === updated.id ? updated : item
-                        ),
-                      }
-                    : d
-                ),
-              }
-            : prev
-        );
-      }
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
+    if (currentPicker.mode === "add") {
+      void editor.addExercise(currentPicker.dayId, {
+        exerciseId: exercise.id,
+        exerciseNameSnapshot: exercise.name,
+        objective: exercise.category,
+      });
+    } else {
+      void editor.replaceExercise(currentPicker.dayId, currentPicker.item.id, {
+        exerciseId: exercise.id,
+        exerciseNameSnapshot: exercise.name,
+      });
     }
   }
 
@@ -806,86 +689,19 @@ export function RoutineEditorPage() {
     field: EditableField,
     value: string
   ) {
-    if (!routine) return;
-    setRoutine({
-      ...routine,
-      days: routine.days.map((d) =>
-        d.id === dayId
-          ? {
-              ...d,
-              exercises: d.exercises.map((item) =>
-                item.id === itemId ? { ...item, [field]: value } : item
-              ),
-            }
-          : d
-      ),
-    });
-
-    scheduleSave(`ex-${itemId}-${field}`, async () => {
-      await updateSessionExercise(routine.id, dayId, itemId, {
-        [field]: value,
-      });
-    });
+    editorRef.current?.updateExerciseField(dayId, itemId, field, value);
   }
 
-  async function handleDuplicateExercise(dayId: string, itemId: string) {
-    if (!routine) return;
-    setSaveStatus("saving");
-    try {
-      const cloned = await duplicateSessionExercise(routine.id, dayId, itemId);
-      setRoutine({
-        ...routine,
-        days: routine.days.map((d) =>
-          d.id === dayId ? { ...d, exercises: [...d.exercises, cloned] } : d
-        ),
-      });
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    }
+  function handleDuplicateExercise(dayId: string, itemId: string) {
+    void editorRef.current?.duplicateExercise(dayId, itemId);
   }
 
-  async function handleDeleteExercise(dayId: string, itemId: string) {
-    if (!routine) return;
-    setSaveStatus("saving");
-    try {
-      await deleteSessionExercise(routine.id, dayId, itemId);
-      setRoutine({
-        ...routine,
-        days: routine.days.map((d) =>
-          d.id === dayId
-            ? { ...d, exercises: d.exercises.filter((i) => i.id !== itemId) }
-            : d
-        ),
-      });
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    }
+  function handleDeleteExercise(dayId: string, itemId: string) {
+    void editorRef.current?.deleteExercise(dayId, itemId);
   }
 
-  async function handleReorderExercises(dayId: string, newIds: string[]) {
-    if (!routine) return;
-    setRoutine({
-      ...routine,
-      days: routine.days.map((d) => {
-        if (d.id !== dayId) return d;
-        const map = new Map(d.exercises.map((e) => [e.id, e]));
-        return {
-          ...d,
-          exercises: newIds
-            .map((eid) => map.get(eid))
-            .filter(Boolean) as SessionExercise[],
-        };
-      }),
-    });
-    setSaveStatus("saving");
-    try {
-      await reorderSessionExercises(routine.id, dayId, newIds);
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    }
+  function handleReorderExercises(dayId: string, newIds: string[]) {
+    void editorRef.current?.reorderExercises(dayId, newIds);
   }
 
   async function handleDuplicateRoutine() {
@@ -902,10 +718,7 @@ export function RoutineEditorPage() {
     if (!routine) return;
     setExporting(true);
     try {
-      const { downloadRoutineExcel } = await import(
-        "@/modules/excel-export/exportRoutineToExcel"
-      );
-      await downloadRoutineExcel(routine);
+      await exportRoutineToExcel(routine);
     } catch {
       setError("No se pudo generar el archivo Excel.");
     } finally {

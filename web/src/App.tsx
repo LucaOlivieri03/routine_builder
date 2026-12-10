@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
-import { authClient, type AppUser } from "@/lib/auth-client";
+import { parseSessionUser } from "@routine-builder/shared";
+import { authClient } from "@/lib/auth-client";
 import { AppShell } from "@/components/AppShell";
 import { AthleteRoutinesPage } from "@/pages/AthleteRoutinesPage";
 import { AuthPage } from "@/pages/AuthPage";
@@ -22,17 +23,10 @@ function ProtectedRoutes() {
     );
   }
 
-  if (!session?.user) {
+  const user = parseSessionUser(session?.user);
+  if (!user) {
     return <Navigate to="/auth" replace />;
   }
-
-  const rawUser = session.user as Record<string, unknown>;
-  const user: AppUser = {
-    id: String(rawUser.id),
-    name: String(rawUser.name),
-    email: String(rawUser.email),
-    role: rawUser.role === "coach" ? "coach" : "athlete",
-  };
   const isCoach = user.role === "coach";
 
   return (
@@ -49,7 +43,10 @@ function ProtectedRoutes() {
           </>
         ) : (
           <>
-            <Route path="/my-routines" element={<AthleteRoutinesPage />} />
+            <Route
+              path="/my-routines"
+              element={<AthleteRoutinesPage userId={user.id} />}
+            />
             <Route path="*" element={<Navigate to="/my-routines" replace />} />
           </>
         )}

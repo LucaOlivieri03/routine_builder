@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import ExcelJS from "exceljs";
-import { buildRoutineWorkbook } from "./exportRoutineToExcel";
+import {
+  buildRoutineExcelFile,
+  buildRoutineWorkbook,
+  downloadRoutineExcel,
+  formatRoutineExcelFilename,
+  XLSX_MIME_TYPE,
+} from "./exportRoutineToExcel";
 import type { FullRoutine } from "@/modules/routines/types";
 
 const sampleRoutine: FullRoutine = {
@@ -42,7 +48,7 @@ const sampleRoutine: FullRoutine = {
   ],
 };
 
-describe("buildRoutineWorkbook", () => {
+describe("Excel exporter module", () => {
   it("generates a valid editable .xlsx buffer with all sections and real cells", async () => {
     const wb = buildRoutineWorkbook(sampleRoutine);
     const buffer = await wb.xlsx.writeBuffer();
@@ -68,5 +74,51 @@ describe("buildRoutineWorkbook", () => {
     expect(allValues).toContain("ANOTACIONES GENERALES");
     expect(allValues).toContain("DÍA 1 — TREN SUPERIOR");
     expect(allValues).toContain("Press de banca con barra");
+    expect(allValues).toContain(
+      "Controlar excéntrica 2s\nPausa en el pecho"
+    );
+  });
+
+  it("sanitizes filenames preserving Spanish letters and falling back on empty names", () => {
+    expect(formatRoutineExcelFilename("Pretemporada Ñandú / Día #1")).toBe(
+      "pretemporada-ñandú-día-1.xlsx"
+    );
+    expect(formatRoutineExcelFilename("   !!!   ")).toBe("rutina.xlsx");
+  });
+
+  it("handles empty days, missing notes, and delivers payload through the download seam", async () => {
+    const minimalRoutine: FullRoutine = {
+      ...sampleRoutine,
+      name: "Ciclo Básico",
+      clientName: "",
+      assignedUserId: null,
+      assignedUser: null,
+      warmupNotes: "",
+      generalNotes: "",
+      days: [
+        {
+          id: "d-empty",
+          routineId: "r-1",
+          name: "Movilidad",
+          position: 0,
+          exercises: [],
+        },
+      ],
+    };
+
+    const file = await buildRoutineExcelFile(minimalRoutine);
+    expect(file.filename).toBe("ciclo-básico.xlsx");
+    expect(file.mimeType).toBe(XLSX_MIME_TYPE);
+    expect(file.buffer.byteLength).toBeGreaterThan(2000);
+
+    const downloadSpy = vi.fn();
+    await downloadRoutineExcel(minimalRoutine, downloadSpy);
+    expect(downloadSpy).toHaveBeenCalledTimes(1);
+    expect(downloadSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filename: "ciclo-básico.xlsx",
+        mimeType: XLSX_MIME_TYPE,
+      })
+    );
   });
 });

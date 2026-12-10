@@ -11,6 +11,11 @@ const secret =
   process.env.BETTER_AUTH_SECRET ??
   "dev-local-rutinas-rugby-provin-secret-32-chars-min";
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "";
+
+export const isGoogleSsoEnabled = Boolean(googleClientId && googleClientSecret);
+
 export const auth = betterAuth({
   baseURL,
   secret,
@@ -24,6 +29,16 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 6,
   },
+  ...(isGoogleSsoEnabled
+    ? {
+        socialProviders: {
+          google: {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+          },
+        },
+      }
+    : {}),
   user: {
     additionalFields: {
       role: {

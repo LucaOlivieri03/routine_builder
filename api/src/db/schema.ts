@@ -1,4 +1,4 @@
-import { relations, sql } from "drizzle-orm";
+import { relations } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -107,10 +107,7 @@ export const exercises = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex("exercises_coach_name_ci_idx").on(
-      table.coachId,
-      sql`lower(trim(${table.name}))`
-    ),
+    uniqueIndex("exercises_coach_name_idx").on(table.coachId, table.name),
     index("exercises_coach_id_idx").on(table.coachId),
     index("exercises_muscle_idx").on(table.primaryMuscleGroup),
   ]

@@ -1,35 +1,31 @@
 import "dotenv/config";
 import { serve } from "@hono/node-server";
-import { Hono } from "hono";
-import { cors } from "hono/cors";
-import { auth } from "./auth.js";
-import { exercisesRoute } from "./routes/exercises.js";
-import { routinesRoute } from "./routes/routines.js";
-import { usersRoute } from "./routes/users.js";
+import { createApp } from "./app.js";
+import { auth, isGoogleSsoEnabled } from "./auth.js";
+import { db } from "./db/index.js";
+import { resolveBetterAuthSession } from "./middleware/auth.js";
+import {
+  createDrizzleExerciseStore,
+  createExerciseLibraryModule,
+} from "./modules/exercises/exerciseLibraryModule.js";
+import { createDrizzleRoutineStore } from "./modules/routines/drizzleRoutineStore.js";
+import { createRoutineModule } from "./modules/routines/routineModule.js";
+import {
+  createDrizzleUserStore,
+  createUserRoleModule,
+} from "./modules/users/userRoleModule.js";
 
 const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 
-export const app = new Hono();
-
-app.use(
-  "/api/*",
-  cors({
-    origin: webOrigin,
-    allowHeaders: ["Content-Type", "Authorization"],
-    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    credentials: true,
-  })
-);
-
-app.get("/api/health", (c) => {
-  return c.json({ status: "ok", app: "Rutinas Rugby Provin API" });
+export const app = createApp({
+  webOrigin,
+  resolveSession: resolveBetterAuthSession,
+  authHandler: (req) => auth.handler(req),
+  googleSsoEnabled: isGoogleSsoEnabled,
+  routineModule: createRoutineModule(createDrizzleRoutineStore(db)),
+  exerciseModule: createExerciseLibraryModule(createDrizzleExerciseStore(db)),
+  userModule: createUserRoleModule(createDrizzleUserStore(db)),
 });
-
-app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
-
-app.route("/api/users", usersRoute);
-app.route("/api/exercises", exercisesRoute);
-app.route("/api/routines", routinesRoute);
 
 const port = Number(process.env.PORT ?? 3001);
 

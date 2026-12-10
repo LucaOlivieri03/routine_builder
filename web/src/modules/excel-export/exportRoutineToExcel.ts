@@ -376,22 +376,58 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
   return workbook;
 }
 
-export async function downloadRoutineExcel(routine: FullRoutine): Promise<void> {
-  const workbook = buildRoutineWorkbook(routine);
-  const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-  const url = URL.createObjectURL(blob);
-  const safeName = routine.name
+export const XLSX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+export interface ExcelFilePayload {
+  filename: string;
+  buffer: ArrayBuffer;
+  mimeType: string;
+}
+
+export type FileDownloader = (file: ExcelFilePayload) => void;
+
+export function formatRoutineExcelFilename(routineName: string): string {
+  const safeName = routineName
     .toLowerCase()
     .replace(/[^a-z0-9áéíóúñ]+/gi, "-")
     .replace(/^-+|-+$/g, "");
+  return `${safeName || "rutina"}.xlsx`;
+}
+
+export async function buildRoutineExcelFile(
+  routine: FullRoutine
+): Promise<ExcelFilePayload> {
+  const workbook = buildRoutineWorkbook(routine);
+  const rawBuffer = await workbook.xlsx.writeBuffer();
+  const bytes = new Uint8Array(rawBuffer);
+  const buffer = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength
+  );
+  return {
+    filename: formatRoutineExcelFilename(routine.name),
+    buffer,
+    mimeType: XLSX_MIME_TYPE,
+  };
+}
+
+export function browserFileDownloader(file: ExcelFilePayload): void {
+  const blob = new Blob([file.buffer], { type: file.mimeType });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${safeName || "rutina"}.xlsx`;
+  link.download = file.filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function downloadRoutineExcel(
+  routine: FullRoutine,
+  download: FileDownloader = browserFileDownloader
+): Promise<void> {
+  const payload = await buildRoutineExcelFile(routine);
+  download(payload);
 }

@@ -1,75 +1,61 @@
 import { Hono } from "hono";
-import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { users } from "../db/schema.js";
-import { requireCoach, type AppVariables } from "../middleware/auth.js";
+import {
+  requireCoach,
+  type AppVariables,
+  type AuthMiddleware,
+} from "../middleware/auth.js";
+import {
+  createDrizzleUserStore,
+  createUserRoleModule,
+  UserDomainError,
+  type UserRoleModule,
+} from "../modules/users/userRoleModule.js";
 
 const updateRoleSchema = z.object({
   role: z.enum(["coach", "athlete"]),
 });
 
-export const usersRoute = new Hono<{ Variables: AppVariables }>();
+export function createUsersRoute(
+  userModule: UserRoleModule,
+  authMiddleware: Pick<AuthMiddleware, "requireCoach"> = { requireCoach }
+) {
+  const route = new Hono<{ Variables: AppVariables }>();
 
-usersRoute.use("*", requireCoach);
+  route.use("*", authMiddleware.requireCoach);
 
-usersRoute.get("/", async (c) => {
-  const list = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-      createdAt: users.createdAt,
-    })
-    .from(users)
-    .orderBy(asc(users.name));
+  route.get("/", async (c) => {
+    const list = await userModule.listUsers();
+    return c.json({ users: list });
+  });
 
-  return c.json({ users: list });
-});
+  route.patch("/:id/role", async (c) => {
+    const targetId = c.req.param("id") ?? "";
+    const body = await c.req.json().catch(() => null);
+    const parsed = updateRoleSchema.safeParse(body);
 
-usersRoute.patch("/:id/role", async (c) => {
-  const targetId = c.req.param("id") ?? "";
-  const body = await c.req.json().catch(() => null);
-  const parsed = updateRoleSchema.safeParse(body);
-
-  if (!parsed.success) {
-    return c.json({ error: "Rol inválido. Usá 'coach' o 'athlete'." }, 400);
-  }
-
-  const [target] = await db
-    .select({ id: users.id, role: users.role })
-    .from(users)
-    .where(eq(users.id, targetId));
-
-  if (!target) {
-    return c.json({ error: "Usuario no encontrado" }, 404);
-  }
-
-  if (target.role === "coach" && parsed.data.role === "athlete") {
-    const coaches = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.role, "coach"));
-    if (coaches.length <= 1) {
-      return c.json(
-        { error: "Debe existir al menos un entrenador (coach) activo." },
-        400
-      );
+    if (!parsed.success) {
+      return c.json({ error: "Rol inválido. Usá 'coach' o 'athlete'." }, 400);
     }
-  }
 
-  const [updated] = await db
-    .update(users)
-    .set({ role: parsed.data.role })
-    .where(eq(users.id, targetId))
-    .returning({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-      createdAt: users.createdAt,
-    });
+    try {
+      const user = await userModule.updateUserRole(targetId, parsed.data.role);
+      return c.json({ user });
+    } catch (err) {
+      if (err instanceof UserDomainError) {
+        return c.json(
+          { error: err.message },
+          err.code === "NOT_FOUND" ? 404 : 400
+        );
+      }
+      throw err;
+    }
+  });
 
-  return c.json({ user: updated });
-});
+  return route;
+}
+
+export const usersRoute = createUsersRoute(
+  createUserRoleModule(createDrizzleUserStore(db))
+);

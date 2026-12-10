@@ -1,54 +1,12 @@
+import {
+  EXERCISE_CATEGORIES,
+  MUSCLE_GROUPS,
+  type Exercise,
+  type ExerciseInput,
+} from "@routine-builder/shared";
 import { apiFetch } from "@/lib/api";
 
-export const MUSCLE_GROUPS = [
-  "Pecho",
-  "Espalda",
-  "Hombros",
-  "Bíceps",
-  "Tríceps",
-  "Cuádriceps",
-  "Isquiotibiales",
-  "Glúteos",
-  "Gemelos",
-  "Abdominales",
-  "Zona media",
-  "Cuerpo completo",
-] as const;
-
-export const EXERCISE_CATEGORIES = [
-  "Fuerza",
-  "Hipertrofia",
-  "Potencia",
-  "Acondicionamiento",
-  "Movilidad",
-  "Core",
-  "Rehabilitación",
-] as const;
-
-export interface Exercise {
-  id: string;
-  name: string;
-  primaryMuscleGroup: string;
-  secondaryMuscleGroup: string | null;
-  category: string;
-  equipment: string | null;
-  description: string | null;
-  notes: string | null;
-  mediaUrl: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ExerciseInput {
-  name: string;
-  primaryMuscleGroup: string;
-  secondaryMuscleGroup?: string | null;
-  category: string;
-  equipment?: string | null;
-  description?: string | null;
-  notes?: string | null;
-  mediaUrl?: string | null;
-}
+export { EXERCISE_CATEGORIES, MUSCLE_GROUPS, type Exercise, type ExerciseInput };
 
 export async function fetchExercises(params?: {
   search?: string;

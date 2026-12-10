@@ -10,8 +10,8 @@ import {
   User,
   X,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
 import type { AppUser } from "@/lib/auth-client";
+import { fetchUsers } from "@/modules/users/client";
 import {
   createRoutine,
   deleteRoutine,
@@ -20,6 +20,7 @@ import {
   fetchRoutines,
   type RoutineSummary,
 } from "@/modules/routines/types";
+import { exportRoutineToExcel } from "@/modules/excel-export";
 import { SearchableCombobox } from "@/components/SearchableCombobox";
 
 export function RoutinesPage() {
@@ -58,14 +59,12 @@ export function RoutinesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [routinesList, usersData] = await Promise.all([
+      const [routinesList, usersList] = await Promise.all([
         fetchRoutines(),
-        apiFetch<{ users: AppUser[] }>("/api/users").catch(() => ({
-          users: [],
-        })),
+        fetchUsers().catch(() => [] as AppUser[]),
       ]);
       setRoutines(routinesList);
-      setUsers(usersData.users);
+      setUsers(usersList);
     } catch (err) {
       setError(
         err instanceof Error
@@ -135,11 +134,8 @@ export function RoutinesPage() {
   async function handleQuickExport(id: string) {
     setExportingId(id);
     try {
-      const [full, { downloadRoutineExcel }] = await Promise.all([
-        fetchRoutine(id),
-        import("@/modules/excel-export/exportRoutineToExcel"),
-      ]);
-      await downloadRoutineExcel(full);
+      const full = await fetchRoutine(id);
+      await exportRoutineToExcel(full);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error al exportar a Excel."

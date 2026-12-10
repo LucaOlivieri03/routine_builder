@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Search, Shield, UserCheck } from "lucide-react";
-import { apiFetch } from "@/lib/api";
 import type { AppUser } from "@/lib/auth-client";
+import { fetchUsers, updateUserRole } from "@/modules/users/client";
 
 interface UsersPageProps {
   currentUser: AppUser;
@@ -15,8 +15,8 @@ export function UsersPage({ currentUser }: UsersPageProps) {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<{ users: AppUser[] }>("/api/users")
-      .then((data) => setUsers(data.users))
+    fetchUsers()
+      .then((list) => setUsers(list))
       .catch((err) =>
         setError(
           err instanceof Error
@@ -31,14 +31,8 @@ export function UsersPage({ currentUser }: UsersPageProps) {
     setUpdatingId(userId);
     setError(null);
     try {
-      const data = await apiFetch<{ user: AppUser }>(
-        `/api/users/${userId}/role`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ role: newRole }),
-        }
-      );
-      setUsers((prev) => prev.map((u) => (u.id === userId ? data.user : u)));
+      const updated = await updateUserRole(userId, newRole);
+      setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "No se pudo actualizar el rol."

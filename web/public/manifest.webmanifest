@@ -1,0 +1,19 @@
+{
+  "name": "Rutinas Rugby Provin — Club Atlético Provincial",
+  "short_name": "Rutinas CAP",
+  "description": "Rutinas de gimnasio del plantel de Rugby de Club Atlético Provincial",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f7f8",
+  "theme_color": "#c8102e",
+  "icons": [
+    {
+      "src": "/cap-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
