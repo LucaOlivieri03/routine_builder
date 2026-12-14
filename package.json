@@ -12,6 +12,7 @@
     "dev:api": "npm run build -w shared && npm run dev -w api",
     "dev:web": "npm run build -w shared && npm run dev -w web",
     "build": "npm run build -w shared && npm run build -w api && npm run build -w web",
+    "build:amplify": "npm run build && node scripts/build-amplify.mjs",
     "test": "npm run build -w shared && npm run test -w api && npm run test -w web",
     "db:push": "npm run db:push -w api",
     "db:generate": "npm run db:generate -w api",

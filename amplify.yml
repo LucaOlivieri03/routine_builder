@@ -6,10 +6,9 @@ frontend:
         - npm ci
     build:
       commands:
-        - npm run build -w shared
-        - npm run build -w web
+        - npm run build:amplify
   artifacts:
-    baseDirectory: web/dist
+    baseDirectory: .amplify-hosting
     files:
       - '**/*'
   cache:
