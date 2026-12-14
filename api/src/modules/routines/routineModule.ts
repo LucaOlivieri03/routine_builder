@@ -138,6 +138,9 @@ export function createRoutineModule(store: RoutineStore) {
         exercises: day.exercises.map((ex) => ({
           exerciseId: ex.exerciseId,
           exerciseNameSnapshot: ex.exerciseNameSnapshot,
+          blockLabel: ex.blockLabel,
+          groupType: ex.groupType,
+          groupId: ex.groupId,
           objective: ex.objective,
           sets: ex.sets,
           reps: ex.reps,
@@ -225,6 +228,9 @@ export function createRoutineModule(store: RoutineStore) {
         exercises: sourceItems.map((ex) => ({
           exerciseId: ex.exerciseId,
           exerciseNameSnapshot: ex.exerciseNameSnapshot,
+          blockLabel: ex.blockLabel,
+          groupType: ex.groupType,
+          groupId: ex.groupId,
           objective: ex.objective,
           sets: ex.sets,
           reps: ex.reps,
@@ -277,6 +283,9 @@ export function createRoutineModule(store: RoutineStore) {
       return store.insertSessionExercise(dayId, {
         exerciseId: resolvedExerciseId,
         exerciseNameSnapshot: snapshotName,
+        blockLabel: input.blockLabel ?? "",
+        groupType: input.groupType ?? "",
+        groupId: input.groupId ?? "",
         objective: input.objective,
         sets: input.sets,
         reps: input.reps,
@@ -323,6 +332,9 @@ export function createRoutineModule(store: RoutineStore) {
         updates.exerciseNameSnapshot = patch.exerciseNameSnapshot;
       }
 
+      if (patch.blockLabel !== undefined) updates.blockLabel = patch.blockLabel;
+      if (patch.groupType !== undefined) updates.groupType = patch.groupType;
+      if (patch.groupId !== undefined) updates.groupId = patch.groupId;
       if (patch.objective !== undefined) updates.objective = patch.objective;
       if (patch.sets !== undefined) updates.sets = patch.sets;
       if (patch.reps !== undefined) updates.reps = patch.reps;
@@ -359,6 +371,9 @@ export function createRoutineModule(store: RoutineStore) {
       return store.insertSessionExercise(dayId, {
         exerciseId: source.exerciseId,
         exerciseNameSnapshot: source.exerciseNameSnapshot,
+        blockLabel: source.blockLabel,
+        groupType: source.groupType,
+        groupId: source.groupId,
         objective: source.objective,
         sets: source.sets,
         reps: source.reps,

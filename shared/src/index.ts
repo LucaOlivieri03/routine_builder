@@ -97,11 +97,47 @@ export interface ExerciseInput {
   mediaUrl?: string | null;
 }
 
+export const EXERCISE_GROUP_TYPES = [
+  "",
+  "biserie",
+  "triserie",
+  "circuito",
+  "separado",
+] as const;
+
+export type ExerciseGroupType = (typeof EXERCISE_GROUP_TYPES)[number];
+
+export const EXERCISE_GROUP_LABELS: Record<ExerciseGroupType, string> = {
+  "": "Sin agrupar",
+  biserie: "Bi serie",
+  triserie: "Triserie",
+  circuito: "Circuito",
+  separado: "Todos x separado",
+};
+
+export const SUGGESTED_BLOCK_LABELS = [
+  "BLOQUE 1",
+  "BLOQUE 1 - Consultar pesos",
+  "BLOQUE 2",
+  "BLOQUE 3",
+  "Bloque auxiliar",
+] as const;
+
+export function isExerciseGroupType(value: unknown): value is ExerciseGroupType {
+  return (
+    typeof value === "string" &&
+    (EXERCISE_GROUP_TYPES as readonly string[]).includes(value)
+  );
+}
+
 export interface SessionExercise {
   id: string;
   routineDayId: string;
   exerciseId: string | null;
   exerciseNameSnapshot: string;
+  blockLabel: string;
+  groupType: ExerciseGroupType;
+  groupId: string;
   objective: string;
   sets: string;
   reps: string;
@@ -110,6 +146,57 @@ export interface SessionExercise {
   notes: string;
   specialInstructions: string;
   position: number;
+}
+
+export interface ExerciseGroupCluster<T> {
+  groupType: ExerciseGroupType;
+  groupId: string;
+  items: T[];
+}
+
+export interface ExerciseBlockSection<T> {
+  blockLabel: string;
+  groups: ExerciseGroupCluster<T>[];
+}
+
+export function groupDayExercises<
+  T extends Pick<SessionExercise, "blockLabel" | "groupType" | "groupId">,
+>(exercises: readonly T[]): ExerciseBlockSection<T>[] {
+  const sections: ExerciseBlockSection<T>[] = [];
+
+  for (const item of exercises) {
+    const label = (item.blockLabel ?? "").trim();
+    const groupType: ExerciseGroupType = isExerciseGroupType(item.groupType)
+      ? item.groupType
+      : "";
+    const groupId = (item.groupId ?? "").trim();
+
+    let currentSection = sections[sections.length - 1];
+    if (!currentSection || currentSection.blockLabel !== label) {
+      currentSection = { blockLabel: label, groups: [] };
+      sections.push(currentSection);
+    }
+
+    const lastGroup = currentSection.groups[currentSection.groups.length - 1];
+    const canJoinLastGroup =
+      Boolean(groupType) &&
+      Boolean(groupId) &&
+      lastGroup !== undefined &&
+      lastGroup.groupType === groupType &&
+      lastGroup.groupId === groupId;
+
+    if (canJoinLastGroup) {
+      lastGroup.items.push(item);
+    } else {
+      currentSection.groups.push({
+        groupType,
+        groupId: groupType ? groupId : "",
+        items: [item],
+      });
+    }
+  }
+
+  return sections;
 }
 
 export interface RoutineDay {

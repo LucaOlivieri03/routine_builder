@@ -15,6 +15,9 @@ export interface SessionExerciseRecord {
   routineDayId: string;
   exerciseId: string | null;
   exerciseNameSnapshot: string;
+  blockLabel: string;
+  groupType: string;
+  groupId: string;
   objective: string;
   sets: string;
   reps: string;
@@ -88,6 +91,9 @@ export interface UpdateRoutineInput {
 export interface CreateSessionExerciseInput {
   exerciseId?: string | null;
   exerciseNameSnapshot?: string;
+  blockLabel?: string;
+  groupType?: string;
+  groupId?: string;
   objective: string;
   sets: string;
   reps: string;
@@ -100,6 +106,9 @@ export interface CreateSessionExerciseInput {
 export interface UpdateSessionExerciseInput {
   exerciseId?: string | null;
   exerciseNameSnapshot?: string;
+  blockLabel?: string;
+  groupType?: string;
+  groupId?: string;
   objective?: string;
   sets?: string;
   reps?: string;
@@ -112,6 +121,9 @@ export interface UpdateSessionExerciseInput {
 export interface NewSessionExerciseData {
   exerciseId: string | null;
   exerciseNameSnapshot: string;
+  blockLabel: string;
+  groupType: string;
+  groupId: string;
   objective: string;
   sets: string;
   reps: string;

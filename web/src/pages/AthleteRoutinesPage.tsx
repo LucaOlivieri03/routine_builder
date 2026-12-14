@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  EXERCISE_GROUP_LABELS,
+  groupDayExercises,
+} from "@routine-builder/shared";
+import {
   CheckCircle2,
   Circle,
   FileSpreadsheet,
@@ -330,107 +334,166 @@ export function AthleteRoutinesPage({ userId }: AthleteRoutinesPageProps) {
               No hay ejercicios cargados para este día.
             </div>
           ) : (
-            currentDay.exercises.map((ex, idx) => {
-              const isDone = completedIds.has(ex.id);
-              return (
-                <article
-                  key={ex.id}
-                  className={`rounded-xl border p-4 transition-colors ${
-                    isDone
-                      ? "border-emerald-300 bg-emerald-50/40"
-                      : "border-neutral-200 bg-white"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h2
-                        className={`font-display text-base font-extrabold ${
-                          isDone
-                            ? "text-emerald-900 line-through decoration-emerald-500/70"
-                            : "text-cap-ink"
-                        }`}
-                      >
-                        <span className="text-cap-red mr-1.5 tabular-nums">
-                          {idx + 1}.
-                        </span>
-                        {ex.exerciseNameSnapshot}
-                      </h2>
-                      {ex.objective && (
-                        <p className="mt-0.5 text-xs font-medium text-neutral-600">
-                          {ex.objective}
-                        </p>
-                      )}
-                    </div>
+            (() => {
+              let runningIndex = 0;
+              return groupDayExercises(currentDay.exercises).map(
+                (section, sectionIdx) => (
+                  <section
+                    key={`block-${sectionIdx}-${section.blockLabel}`}
+                    className="space-y-3"
+                  >
+                    {section.blockLabel && (
+                      <div className="rounded-lg border border-cap-red/25 bg-cap-red-soft/70 px-3.5 py-2">
+                        <h3 className="font-display text-xs font-extrabold uppercase tracking-wider text-cap-red">
+                          {section.blockLabel}
+                        </h3>
+                      </div>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => handleToggleCompleted(ex.id)}
-                      aria-pressed={isDone}
-                      aria-label={
-                        isDone
-                          ? `Desmarcar ${ex.exerciseNameSnapshot}`
-                          : `Marcar ${ex.exerciseNameSnapshot} como hecho`
+                    {section.groups.map((cluster, clusterIdx) => {
+                      const isGrouped = Boolean(cluster.groupType);
+                      const groupLabel = cluster.groupType
+                        ? EXERCISE_GROUP_LABELS[cluster.groupType]
+                        : "";
+
+                      const cards = cluster.items.map((ex) => {
+                        runningIndex += 1;
+                        const exerciseNumber = runningIndex;
+                        const isDone = completedIds.has(ex.id);
+                        return (
+                          <article
+                            key={ex.id}
+                            className={`rounded-xl border p-4 transition-colors ${
+                              isDone
+                                ? "border-emerald-300 bg-emerald-50/40"
+                                : "border-neutral-200 bg-white"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <h2
+                                  className={`font-display text-base font-extrabold ${
+                                    isDone
+                                      ? "text-emerald-900 line-through decoration-emerald-500/70"
+                                      : "text-cap-ink"
+                                  }`}
+                                >
+                                  <span className="text-cap-red mr-1.5 tabular-nums">
+                                    {exerciseNumber}.
+                                  </span>
+                                  {ex.exerciseNameSnapshot}
+                                </h2>
+                                {ex.objective && (
+                                  <p className="mt-0.5 text-xs font-medium text-neutral-600">
+                                    {ex.objective}
+                                  </p>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleCompleted(ex.id)}
+                                aria-pressed={isDone}
+                                aria-label={
+                                  isDone
+                                    ? `Desmarcar ${ex.exerciseNameSnapshot}`
+                                    : `Marcar ${ex.exerciseNameSnapshot} como hecho`
+                                }
+                                className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
+                                  isDone
+                                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                    : "border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                                }`}
+                              >
+                                {isDone ? (
+                                  <CheckCircle2 className="h-4 w-4" />
+                                ) : (
+                                  <Circle className="h-4 w-4 text-neutral-400" />
+                                )}
+                                {isDone ? "Hecho" : "Marcar"}
+                              </button>
+                            </div>
+
+                            <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                              <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
+                                <dt className="text-[11px] font-semibold uppercase text-neutral-500">
+                                  Series
+                                </dt>
+                                <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
+                                  {ex.sets || "—"}
+                                </dd>
+                              </div>
+                              <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
+                                <dt className="text-[11px] font-semibold uppercase text-neutral-500">
+                                  Reps
+                                </dt>
+                                <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
+                                  {ex.reps || "—"}
+                                </dd>
+                              </div>
+                              <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
+                                <dt className="text-[11px] font-semibold uppercase text-neutral-500">
+                                  Descanso
+                                </dt>
+                                <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
+                                  {ex.rest || "—"}
+                                </dd>
+                              </div>
+                              <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
+                                <dt className="text-[11px] font-semibold uppercase text-neutral-500">
+                                  Peso
+                                </dt>
+                                <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
+                                  {ex.weight || "—"}
+                                </dd>
+                              </div>
+                            </dl>
+
+                            {(ex.notes || ex.specialInstructions) && (
+                              <p className="mt-3 border-t border-neutral-100 pt-2.5 text-xs text-neutral-700 whitespace-pre-line">
+                                {[ex.notes, ex.specialInstructions]
+                                  .filter(Boolean)
+                                  .join("\n")}
+                              </p>
+                            )}
+                          </article>
+                        );
+                      });
+
+                      if (!isGrouped) {
+                        return (
+                          <div
+                            key={`cluster-${clusterIdx}`}
+                            className="space-y-3"
+                          >
+                            {cards}
+                          </div>
+                        );
                       }
-                      className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
-                        isDone
-                          ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                          : "border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
-                      }`}
-                    >
-                      {isDone ? (
-                        <CheckCircle2 className="h-4 w-4" />
-                      ) : (
-                        <Circle className="h-4 w-4 text-neutral-400" />
-                      )}
-                      {isDone ? "Hecho" : "Marcar"}
-                    </button>
-                  </div>
 
-                  <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
-                      <dt className="text-[11px] font-semibold uppercase text-neutral-500">
-                        Series
-                      </dt>
-                      <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
-                        {ex.sets || "—"}
-                      </dd>
-                    </div>
-                    <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
-                      <dt className="text-[11px] font-semibold uppercase text-neutral-500">
-                        Reps
-                      </dt>
-                      <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
-                        {ex.reps || "—"}
-                      </dd>
-                    </div>
-                    <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
-                      <dt className="text-[11px] font-semibold uppercase text-neutral-500">
-                        Descanso
-                      </dt>
-                      <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
-                        {ex.rest || "—"}
-                      </dd>
-                    </div>
-                    <div className="rounded-lg bg-neutral-50 border border-neutral-100 px-2.5 py-2">
-                      <dt className="text-[11px] font-semibold uppercase text-neutral-500">
-                        Peso
-                      </dt>
-                      <dd className="mt-0.5 text-base font-extrabold text-cap-ink tabular-nums">
-                        {ex.weight || "—"}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {(ex.notes || ex.specialInstructions) && (
-                    <p className="mt-3 border-t border-neutral-100 pt-2.5 text-xs text-neutral-700 whitespace-pre-line">
-                      {[ex.notes, ex.specialInstructions]
-                        .filter(Boolean)
-                        .join("\n")}
-                    </p>
-                  )}
-                </article>
+                      return (
+                        <div
+                          key={`cluster-${clusterIdx}-${cluster.groupId}`}
+                          className="rounded-2xl border border-cap-red/30 bg-cap-red-soft/20 p-2.5 sm:p-3 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 px-1">
+                            <span className="inline-flex items-center rounded-full bg-cap-red px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">
+                              {groupLabel}
+                            </span>
+                            {cluster.items.length > 1 && (
+                              <span className="text-[11px] font-semibold text-neutral-600">
+                                {cluster.items.length} ejercicios agrupados
+                              </span>
+                            )}
+                          </div>
+                          {cards}
+                        </div>
+                      );
+                    })}
+                  </section>
+                )
               );
-            })
+            })()
           )}
         </div>
       )}

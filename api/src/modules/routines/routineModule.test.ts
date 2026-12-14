@@ -260,6 +260,9 @@ describe("RoutineModule", () => {
     const [day1, day2] = template.days;
     const ex1 = await routines.addSessionExercise(coachId, template.id, day1.id, {
       exerciseNameSnapshot: "Press banca",
+      blockLabel: "BLOQUE 1 - Consultar pesos",
+      groupType: "biserie",
+      groupId: "g1",
       objective: "",
       sets: "4",
       reps: "8",
@@ -270,6 +273,9 @@ describe("RoutineModule", () => {
     });
     const ex2 = await routines.addSessionExercise(coachId, template.id, day1.id, {
       exerciseNameSnapshot: "Remo con barra",
+      blockLabel: "BLOQUE 1 - Consultar pesos",
+      groupType: "biserie",
+      groupId: "g1",
       objective: "",
       sets: "4",
       reps: "8",
@@ -307,6 +313,11 @@ describe("RoutineModule", () => {
     expect(afterDayDup.days).toHaveLength(3);
     expect(afterDayDup.days[2].name).toBe("Día 1 (copia)");
     expect(afterDayDup.days[2].exercises).toHaveLength(2);
+    expect(afterDayDup.days[2].exercises[0]).toMatchObject({
+      blockLabel: "BLOQUE 1 - Consultar pesos",
+      groupType: "biserie",
+      groupId: "g1",
+    });
 
     // Duplicate template routine
     const cloned = await routines.duplicate(coachId, template.id, "Para Lucas");
