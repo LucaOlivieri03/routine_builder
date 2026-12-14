@@ -292,10 +292,10 @@ export function RoutinesPage() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-neutral-100">
+                <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
                   <Link
                     to={`/routines/${r.id}`}
-                    className="col-span-2 flex min-h-[40px] items-center justify-center rounded-lg bg-cap-ink text-xs font-semibold text-white hover:bg-neutral-800"
+                    className="flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-cap-ink px-3 text-xs font-semibold text-white hover:bg-neutral-800"
                   >
                     Abrir editor
                   </Link>
@@ -304,7 +304,8 @@ export function RoutinesPage() {
                     disabled={exportingId === r.id}
                     onClick={() => handleQuickExport(r.id)}
                     aria-label="Exportar a Excel"
-                    className="flex min-h-[40px] items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+                    title="Exportar a Excel"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
                   >
                     {exportingId === r.id ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -316,9 +317,23 @@ export function RoutinesPage() {
                     type="button"
                     onClick={() => handleDuplicate(r)}
                     aria-label="Duplicar rutina"
-                    className="flex min-h-[40px] items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+                    title={
+                      r.isTemplate
+                        ? "Crear rutina desde esta plantilla"
+                        : "Duplicar rutina"
+                    }
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
                   >
                     <Copy className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(r)}
+                    aria-label="Eliminar rutina"
+                    title="Eliminar rutina"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-cap-red-border text-cap-red hover:bg-cap-red-soft cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </article>

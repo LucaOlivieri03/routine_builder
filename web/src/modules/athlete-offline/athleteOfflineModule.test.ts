@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { FullRoutine } from "@routine-builder/shared";
+import type { AppUser, FullRoutine } from "@routine-builder/shared";
 import {
   createAthleteOfflineModule,
   createInMemoryStorage,
+  createOfflineSessionStore,
+  resolveSessionWithOfflineFallback,
 } from "./athleteOfflineModule";
 
 const sampleRoutine: FullRoutine = {
@@ -83,5 +85,128 @@ describe("createAthleteOfflineModule", () => {
     const offline = createAthleteOfflineModule("athlete-a", storage);
     expect(offline.loadCachedRoutines()).toBeNull();
     expect(offline.getCompletedExerciseIds("r-1", "d-1").size).toBe(0);
+  });
+});
+
+describe("offline session store and fallback resolution", () => {
+  const athleteUser: AppUser = {
+    id: "athlete-1",
+    name: "Lucas",
+    email: "lucas@cap.org",
+    role: "athlete",
+  };
+  const coachUser: AppUser = {
+    id: "coach-1",
+    name: "Coach CAP",
+    email: "coach@cap.org",
+    role: "coach",
+  };
+
+  it("saves, loads, clears, and handles corrupted offline session storage", () => {
+    const storage = createInMemoryStorage();
+    const fixedNow = new Date("2026-12-13T21:30:00.000Z");
+    const store = createOfflineSessionStore(storage, () => fixedNow);
+
+    expect(store.load()).toBeNull();
+
+    store.save(athleteUser);
+    expect(store.load()).toEqual({
+      user: athleteUser,
+      savedAt: "2026-12-13T21:30:00.000Z",
+    });
+
+    store.clear();
+    expect(store.load()).toBeNull();
+
+    storage.setItem("cap_offline_session_v1", "{corrupt");
+    expect(store.load()).toBeNull();
+  });
+
+  it("falls back to cached athlete session when offline or on network error, but not for coach", () => {
+    const cachedAthlete = {
+      user: athleteUser,
+      savedAt: "2026-12-13T21:30:00.000Z",
+    };
+    const cachedCoach = {
+      user: coachUser,
+      savedAt: "2026-12-13T21:30:00.000Z",
+    };
+
+    // Offline (navigator.onLine === false)
+    expect(
+      resolveSessionWithOfflineFallback({
+        sessionUser: null,
+        error: null,
+        isOnline: false,
+        cachedSession: cachedAthlete,
+      })
+    ).toEqual({
+      user: athleteUser,
+      isOfflineFallback: true,
+      shouldClearCache: false,
+    });
+
+    // Network fetch error while browser still reports online
+    expect(
+      resolveSessionWithOfflineFallback({
+        sessionUser: null,
+        error: new TypeError("Failed to fetch"),
+        isOnline: true,
+        cachedSession: cachedAthlete,
+      })
+    ).toEqual({
+      user: athleteUser,
+      isOfflineFallback: true,
+      shouldClearCache: false,
+    });
+
+    // Coach does not enter offline athlete portal
+    expect(
+      resolveSessionWithOfflineFallback({
+        sessionUser: null,
+        error: new TypeError("Failed to fetch"),
+        isOnline: false,
+        cachedSession: cachedCoach,
+      })
+    ).toEqual({
+      user: null,
+      isOfflineFallback: false,
+      shouldClearCache: false,
+    });
+  });
+
+  it("clears cached session when server explicitly reports logged out (online null or 401)", () => {
+    const cachedAthlete = {
+      user: athleteUser,
+      savedAt: "2026-12-13T21:30:00.000Z",
+    };
+
+    // Server returned HTTP 200 with session = null
+    expect(
+      resolveSessionWithOfflineFallback({
+        sessionUser: null,
+        error: null,
+        isOnline: true,
+        cachedSession: cachedAthlete,
+      })
+    ).toEqual({
+      user: null,
+      isOfflineFallback: false,
+      shouldClearCache: true,
+    });
+
+    // Server returned HTTP 401
+    expect(
+      resolveSessionWithOfflineFallback({
+        sessionUser: null,
+        error: { status: 401, message: "Unauthorized" },
+        isOnline: true,
+        cachedSession: cachedAthlete,
+      })
+    ).toEqual({
+      user: null,
+      isOfflineFallback: false,
+      shouldClearCache: true,
+    });
   });
 });

@@ -36,46 +36,65 @@ export function AthleteRoutinesPage({ userId }: AthleteRoutinesPageProps) {
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const cached = offline.loadCachedRoutines();
-    if (cached && cached.routines.length > 0) {
+    if (cached) {
       setRoutines(cached.routines);
       setCachedAt(cached.savedAt);
-      setSelectedRoutineId(cached.routines[0].id);
-      setSelectedDayId(cached.routines[0].days[0]?.id ?? null);
+      setSelectedRoutineId(cached.routines[0]?.id ?? null);
+      setSelectedDayId(cached.routines[0]?.days[0]?.id ?? null);
       setLoading(false);
     }
 
-    fetchAssignedRoutines()
-      .then((list) => {
-        setRoutines(list);
-        setOfflineMode(false);
-        setError(null);
-        const saved = offline.saveCachedRoutines(list);
-        setCachedAt(saved.savedAt);
-        if (list.length > 0) {
-          setSelectedRoutineId((prev) =>
-            prev && list.some((r) => r.id === prev) ? prev : list[0].id
-          );
-          setSelectedDayId((prev) => {
-            if (prev && list.some((r) => r.days.some((d) => d.id === prev))) {
-              return prev;
-            }
-            return list[0].days[0]?.id ?? null;
-          });
-        }
-      })
-      .catch((err) => {
-        if (cached && cached.routines.length > 0) {
-          setOfflineMode(true);
-        } else {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "No se pudieron cargar tus rutinas."
-          );
-        }
-      })
-      .finally(() => setLoading(false));
+    function syncFromServer() {
+      fetchAssignedRoutines()
+        .then((list) => {
+          if (!active) return;
+          setRoutines(list);
+          setOfflineMode(false);
+          setError(null);
+          const saved = offline.saveCachedRoutines(list);
+          setCachedAt(saved.savedAt);
+          if (list.length > 0) {
+            setSelectedRoutineId((prev) =>
+              prev && list.some((r) => r.id === prev) ? prev : list[0].id
+            );
+            setSelectedDayId((prev) => {
+              if (
+                prev &&
+                list.some((r) => r.days.some((d) => d.id === prev))
+              ) {
+                return prev;
+              }
+              return list[0].days[0]?.id ?? null;
+            });
+          }
+        })
+        .catch((err) => {
+          if (!active) return;
+          if (offline.loadCachedRoutines()) {
+            setOfflineMode(true);
+          } else {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "No se pudieron cargar tus rutinas."
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }
+
+    syncFromServer();
+
+    const handleOnline = () => syncFromServer();
+    window.addEventListener("online", handleOnline);
+    return () => {
+      active = false;
+      window.removeEventListener("online", handleOnline);
+    };
   }, [offline]);
 
   const currentRoutine =

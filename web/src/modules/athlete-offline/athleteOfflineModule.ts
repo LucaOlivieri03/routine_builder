@@ -1,4 +1,8 @@
-import type { FullRoutine } from "@routine-builder/shared";
+import {
+  parseSessionUser,
+  type AppUser,
+  type FullRoutine,
+} from "@routine-builder/shared";
 
 export interface KeyValueStorage {
   getItem(key: string): string | null;
@@ -11,12 +15,118 @@ export interface CachedRoutinesPayload {
   savedAt: string;
 }
 
+export interface CachedOfflineSession {
+  user: AppUser;
+  savedAt: string;
+}
+
+export interface ResolveSessionInput {
+  sessionUser: AppUser | null;
+  error: unknown;
+  isOnline: boolean;
+  cachedSession: CachedOfflineSession | null;
+}
+
+export interface ResolvedSessionResult {
+  user: AppUser | null;
+  isOfflineFallback: boolean;
+  shouldClearCache: boolean;
+}
+
 export interface CompletionMap {
   [exerciseId: string]: string; // ISO timestamp when marked completed
 }
 
 const ROUTINES_CACHE_PREFIX = "cap_athlete_routines_cache_v2:";
 const COMPLETION_KEY_PREFIX = "cap_athlete_completed_v2:";
+const OFFLINE_SESSION_KEY = "cap_offline_session_v1";
+
+function isAuthRejectionError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const status = (error as { status?: unknown }).status;
+  return status === 401 || status === 403;
+}
+
+export function resolveSessionWithOfflineFallback(
+  input: ResolveSessionInput
+): ResolvedSessionResult {
+  const { sessionUser, error, isOnline, cachedSession } = input;
+
+  if (sessionUser) {
+    return {
+      user: sessionUser,
+      isOfflineFallback: false,
+      shouldClearCache: false,
+    };
+  }
+
+  if (isAuthRejectionError(error)) {
+    return {
+      user: null,
+      isOfflineFallback: false,
+      shouldClearCache: true,
+    };
+  }
+
+  if (!isOnline || error != null) {
+    if (cachedSession?.user.role === "athlete") {
+      return {
+        user: cachedSession.user,
+        isOfflineFallback: true,
+        shouldClearCache: false,
+      };
+    }
+    return {
+      user: null,
+      isOfflineFallback: false,
+      shouldClearCache: false,
+    };
+  }
+
+  // Server responded online with no active session (logged out or expired)
+  return {
+    user: null,
+    isOfflineFallback: false,
+    shouldClearCache: true,
+  };
+}
+
+export function createOfflineSessionStore(
+  storage: KeyValueStorage = createBrowserLocalStorageAdapter(),
+  now: () => Date = () => new Date()
+) {
+  return {
+    load(): CachedOfflineSession | null {
+      const raw = storage.getItem(OFFLINE_SESSION_KEY);
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw) as Partial<CachedOfflineSession>;
+        const user = parseSessionUser(parsed?.user);
+        if (!user || typeof parsed?.savedAt !== "string") {
+          return null;
+        }
+        return { user, savedAt: parsed.savedAt };
+      } catch {
+        return null;
+      }
+    },
+
+    save(user: AppUser): CachedOfflineSession {
+      const payload: CachedOfflineSession = {
+        user,
+        savedAt: now().toISOString(),
+      };
+      storage.setItem(OFFLINE_SESSION_KEY, JSON.stringify(payload));
+      return payload;
+    },
+
+    clear(): void {
+      storage.removeItem(OFFLINE_SESSION_KEY);
+    },
+  };
+}
+
+export type OfflineSessionStore = ReturnType<typeof createOfflineSessionStore>;
 
 export function createBrowserLocalStorageAdapter(): KeyValueStorage {
   return {
