@@ -34,6 +34,9 @@ const sampleRoutine: FullRoutine = {
           routineDayId: "d-1",
           exerciseId: "ex-1",
           exerciseNameSnapshot: "Press de banca con barra",
+          blockLabel: "",
+          groupType: "",
+          groupId: "",
           objective: "Fuerza",
           sets: "4",
           reps: "6",
@@ -120,5 +123,155 @@ describe("Excel exporter module", () => {
         mimeType: XLSX_MIME_TYPE,
       })
     );
+  });
+
+  it("renders block banners and merges modality cells separately for distinct supersets in the same block", async () => {
+    const blockedRoutine: FullRoutine = {
+      ...sampleRoutine,
+      name: "Diciembre Juveniles - Semana 2",
+      days: [
+        {
+          id: "d-lunes",
+          routineId: "r-1",
+          name: "Lunes",
+          position: 0,
+          exercises: [
+            {
+              id: "ex-1",
+              routineDayId: "d-lunes",
+              exerciseId: null,
+              exerciseNameSnapshot: "Cargadas",
+              blockLabel: "BLOQUE 1 - Consultar pesos",
+              groupType: "biserie",
+              groupId: "g1",
+              objective: "Potencia",
+              sets: "2",
+              reps: "10",
+              rest: "90s",
+              weight: "",
+              notes: "",
+              specialInstructions: "",
+              position: 0,
+            },
+            {
+              id: "ex-2",
+              routineDayId: "d-lunes",
+              exerciseId: null,
+              exerciseNameSnapshot: "Salto en vallas",
+              blockLabel: "BLOQUE 1 - Consultar pesos",
+              groupType: "biserie",
+              groupId: "g1",
+              objective: "Potencia",
+              sets: "2",
+              reps: "5",
+              rest: "90s",
+              weight: "",
+              notes: "",
+              specialInstructions: "",
+              position: 1,
+            },
+            {
+              id: "ex-3",
+              routineDayId: "d-lunes",
+              exerciseId: null,
+              exerciseNameSnapshot: "Sentadillas",
+              blockLabel: "BLOQUE 1 - Consultar pesos",
+              groupType: "biserie",
+              groupId: "g2",
+              objective: "Fuerza",
+              sets: "4",
+              reps: "10",
+              rest: "120s",
+              weight: "85%",
+              notes: "",
+              specialInstructions: "",
+              position: 2,
+            },
+            {
+              id: "ex-4",
+              routineDayId: "d-lunes",
+              exerciseId: null,
+              exerciseNameSnapshot: "Salto triple unilateral",
+              blockLabel: "BLOQUE 1 - Consultar pesos",
+              groupType: "biserie",
+              groupId: "g2",
+              objective: "Potencia",
+              sets: "4",
+              reps: "3 cada pierna",
+              rest: "120s",
+              weight: "",
+              notes: "",
+              specialInstructions: "",
+              position: 3,
+            },
+            {
+              id: "ex-5",
+              routineDayId: "d-lunes",
+              exerciseId: null,
+              exerciseNameSnapshot: "Bíceps con barra",
+              blockLabel: "BLOQUE 3",
+              groupType: "separado",
+              groupId: "g3",
+              objective: "Hipertrofia",
+              sets: "4",
+              reps: "12",
+              rest: "60s",
+              weight: "",
+              notes: "",
+              specialInstructions: "",
+              position: 4,
+            },
+            {
+              id: "ex-6",
+              routineDayId: "d-lunes",
+              exerciseId: null,
+              exerciseNameSnapshot: "Fondo de tríceps",
+              blockLabel: "BLOQUE 3",
+              groupType: "separado",
+              groupId: "g3",
+              objective: "Hipertrofia",
+              sets: "4",
+              reps: "12",
+              rest: "60s",
+              weight: "",
+              notes: "",
+              specialInstructions: "",
+              position: 5,
+            },
+          ],
+        },
+      ],
+    };
+
+    const wb = buildRoutineWorkbook(blockedRoutine);
+    const buffer = await wb.xlsx.writeBuffer();
+    const parsed = new ExcelJS.Workbook();
+    await parsed.xlsx.load(buffer);
+    const sheet = parsed.getWorksheet("Rutina")!;
+
+    const allValues: string[] = [];
+    const modalityCells: Array<{ row: number; value: string }> = [];
+    sheet.eachRow((row) => {
+      row.eachCell((cell) => {
+        if (cell.value) allValues.push(String(cell.value));
+      });
+      const gVal = row.getCell(7).value;
+      if (gVal && String(gVal) !== "MODALIDAD") {
+        modalityCells.push({ row: row.number, value: String(gVal) });
+      }
+    });
+
+    expect(allValues).toContain("BLOQUE 1 - CONSULTAR PESOS");
+    expect(allValues).toContain("BLOQUE 3");
+    expect(allValues).toContain("MODALIDAD");
+
+    // Two distinct Bi serie clusters inside BLOQUE 1 + one Todos x separado cluster in BLOQUE 3
+    const mergedRanges = sheet.model.merges;
+    const verticalModalityMerges = mergedRanges.filter((range) =>
+      /^G\d+:G\d+$/.test(range)
+    );
+    expect(verticalModalityMerges).toHaveLength(3);
+    expect(modalityCells.map((c) => c.value)).toContain("Bi serie");
+    expect(modalityCells.map((c) => c.value)).toContain("Todos x separado");
   });
 });

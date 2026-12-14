@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   DndContext,
@@ -23,11 +23,18 @@ import {
   Copy,
   FileSpreadsheet,
   GripVertical,
+  Link2,
   Loader2,
   Plus,
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import {
+  EXERCISE_GROUP_LABELS,
+  EXERCISE_GROUP_TYPES,
+  SUGGESTED_BLOCK_LABELS,
+  type ExerciseGroupType,
+} from "@routine-builder/shared";
 import type { AppUser } from "@/lib/auth-client";
 import { fetchUsers } from "@/modules/users/client";
 import { fetchExercises, type Exercise } from "@/modules/exercises/types";
@@ -52,18 +59,32 @@ import { SearchableCombobox } from "@/components/SearchableCombobox";
 
 type EditableField = EditableExerciseField;
 
+function createGroupId(): string {
+  return `g-${Date.now().toString(36).slice(-4)}-${Math.random()
+    .toString(36)
+    .slice(2, 5)}`;
+}
+
 interface SortableExerciseRowProps {
   item: SessionExercise;
+  canLinkPrevious: boolean;
+  isLinkedWithAdjacent: boolean;
   onReplaceClick: () => void;
   onFieldChange: (field: EditableField, value: string) => void;
+  onGroupTypeChange: (groupType: ExerciseGroupType) => void;
+  onLinkWithPrevious: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
 }
 
 function SortableExerciseRow({
   item,
+  canLinkPrevious,
+  isLinkedWithAdjacent,
   onReplaceClick,
   onFieldChange,
+  onGroupTypeChange,
+  onLinkWithPrevious,
   onDuplicate,
   onDelete,
 }: SortableExerciseRowProps) {
@@ -86,7 +107,11 @@ function SortableExerciseRow({
     <tr
       ref={setNodeRef}
       style={style}
-      className="group border-b border-neutral-200 bg-white hover:bg-neutral-50/70"
+      className={`group border-b border-neutral-200 hover:bg-neutral-50/70 ${
+        isLinkedWithAdjacent
+          ? "border-l-4 border-l-cap-red bg-cap-red-soft/15"
+          : "bg-white"
+      }`}
     >
       <td className="w-8 pl-2 pr-1 py-2 align-middle">
         <button
@@ -99,7 +124,7 @@ function SortableExerciseRow({
           <GripVertical className="h-4 w-4" />
         </button>
       </td>
-      <td className="min-w-[200px] px-2 py-2 align-middle">
+      <td className="min-w-[190px] px-2 py-2 align-middle">
         <button
           type="button"
           onClick={onReplaceClick}
@@ -109,6 +134,46 @@ function SortableExerciseRow({
           <span className="truncate">{item.exerciseNameSnapshot}</span>
           <RefreshCw className="h-3.5 w-3.5 shrink-0 text-neutral-400 group-hover:text-cap-red" />
         </button>
+      </td>
+      <td className="min-w-[155px] px-1.5 py-2 align-middle">
+        <div className="space-y-1">
+          <input
+            type="text"
+            list="cap-block-suggestions"
+            value={item.blockLabel}
+            onChange={(e) => onFieldChange("blockLabel", e.target.value)}
+            placeholder="Bloque (ej. BLOQUE 1)"
+            aria-label="Bloque"
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xs font-semibold text-cap-red placeholder:font-normal placeholder:text-neutral-400 hover:border-neutral-200 focus:border-cap-red focus:bg-white focus:outline-none"
+          />
+          <div className="flex items-center gap-1">
+            <select
+              value={item.groupType}
+              onChange={(e) =>
+                onGroupTypeChange(e.target.value as ExerciseGroupType)
+              }
+              aria-label="Modalidad"
+              className="w-full rounded-md border border-neutral-200 bg-white px-1.5 py-1 text-xs font-medium text-neutral-700 focus:border-cap-red focus:outline-none"
+            >
+              {EXERCISE_GROUP_TYPES.map((type) => (
+                <option key={type || "none"} value={type}>
+                  {EXERCISE_GROUP_LABELS[type]}
+                </option>
+              ))}
+            </select>
+            {canLinkPrevious && (
+              <button
+                type="button"
+                onClick={onLinkWithPrevious}
+                title="Unir con el ejercicio anterior (Bi serie / mismo grupo)"
+                aria-label="Unir con el ejercicio anterior"
+                className="shrink-0 rounded-md border border-neutral-200 bg-white p-1 text-neutral-500 hover:border-cap-red hover:bg-cap-red-soft hover:text-cap-red cursor-pointer"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
       </td>
       <td className="min-w-[130px] px-1.5 py-2 align-middle">
         <input
@@ -156,13 +221,25 @@ function SortableExerciseRow({
         />
       </td>
       <td className="min-w-[180px] px-1.5 py-2 align-middle">
-        <input
-          type="text"
-          value={item.notes}
-          onChange={(e) => onFieldChange("notes", e.target.value)}
-          placeholder="Indicaciones o técnica..."
-          className="w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-neutral-700 hover:border-neutral-200 focus:border-cap-red focus:bg-white focus:outline-none"
-        />
+        <div className="space-y-1">
+          <input
+            type="text"
+            value={item.notes}
+            onChange={(e) => onFieldChange("notes", e.target.value)}
+            placeholder="Indicaciones o técnica..."
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-neutral-700 hover:border-neutral-200 focus:border-cap-red focus:bg-white focus:outline-none"
+          />
+          <input
+            type="text"
+            value={item.specialInstructions}
+            onChange={(e) =>
+              onFieldChange("specialInstructions", e.target.value)
+            }
+            placeholder="Indicaciones especiales (tempo, pausa, RIR...)"
+            aria-label="Indicaciones especiales"
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xs text-neutral-600 placeholder:text-neutral-400 hover:border-neutral-200 focus:border-cap-red focus:bg-white focus:outline-none"
+          />
+        </div>
       </td>
       <td className="w-20 pr-2 py-2 align-middle text-right whitespace-nowrap">
         <button
@@ -199,6 +276,10 @@ interface SortableDayCardProps {
     field: EditableField,
     value: string
   ) => void;
+  onExerciseFieldsChange: (
+    itemId: string,
+    patch: Partial<Pick<SessionExercise, EditableField>>
+  ) => void;
   onDuplicateExercise: (itemId: string) => void;
   onDeleteExercise: (itemId: string) => void;
   onReorderExercises: (dayId: string, newIds: string[]) => void;
@@ -213,6 +294,7 @@ function SortableDayCard({
   onAddExercise,
   onReplaceExercise,
   onExerciseFieldChange,
+  onExerciseFieldsChange,
   onDuplicateExercise,
   onDeleteExercise,
   onReorderExercises,
@@ -331,9 +413,36 @@ function SortableDayCard({
             </button>
           </div>
         ) : (
-          day.exercises.map((item, idx) => (
-            <div key={item.id} className="p-4 space-y-3 bg-white">
-              <div className="flex items-center justify-between gap-2">
+          day.exercises.map((item, idx) => {
+            const prev = idx > 0 ? day.exercises[idx - 1] : null;
+            const next =
+              idx < day.exercises.length - 1 ? day.exercises[idx + 1] : null;
+            const showBlockBanner =
+              Boolean(item.blockLabel.trim()) &&
+              item.blockLabel.trim() !== (prev?.blockLabel.trim() ?? "");
+            const isLinkedWithAdjacent =
+              Boolean(item.groupType && item.groupId) &&
+              ((prev?.groupId === item.groupId &&
+                prev?.groupType === item.groupType) ||
+                (next?.groupId === item.groupId &&
+                  next?.groupType === item.groupType));
+
+            return (
+              <div
+                key={item.id}
+                className={`p-4 space-y-3 ${
+                  isLinkedWithAdjacent
+                    ? "border-l-4 border-l-cap-red bg-cap-red-soft/15"
+                    : "bg-white"
+                }`}
+              >
+                {showBlockBanner && (
+                  <div className="rounded-lg border border-cap-red/25 bg-cap-red-soft/70 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-cap-red">
+                    {item.blockLabel}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => onReplaceExercise(item)}
@@ -362,6 +471,86 @@ function SortableDayCard({
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase text-neutral-500 mb-1">
+                    Bloque
+                  </label>
+                  <input
+                    type="text"
+                    list="cap-block-suggestions"
+                    value={item.blockLabel}
+                    onChange={(e) =>
+                      onExerciseFieldChange(
+                        item.id,
+                        "blockLabel",
+                        e.target.value
+                      )
+                    }
+                    placeholder="Ej. BLOQUE 1 - Consultar pesos"
+                    className="min-h-[40px] w-full rounded-lg border border-neutral-300 px-3 text-sm focus:border-cap-red focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase text-neutral-500 mb-1">
+                    Modalidad
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={item.groupType}
+                      onChange={(e) => {
+                        const nextType = e.target.value as ExerciseGroupType;
+                        onExerciseFieldsChange(item.id, {
+                          groupType: nextType,
+                          groupId: nextType
+                            ? item.groupId || createGroupId()
+                            : "",
+                        });
+                      }}
+                      className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-sm focus:border-cap-red focus:outline-none"
+                    >
+                      {EXERCISE_GROUP_TYPES.map((type) => (
+                        <option key={type || "none"} value={type}>
+                          {EXERCISE_GROUP_LABELS[type]}
+                        </option>
+                      ))}
+                    </select>
+                    {idx > 0 && prev && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (prev.groupType && prev.groupId) {
+                            onExerciseFieldsChange(item.id, {
+                              blockLabel:
+                                prev.blockLabel || item.blockLabel,
+                              groupType: prev.groupType,
+                              groupId: prev.groupId,
+                            });
+                          } else {
+                            const sharedGroupId = createGroupId();
+                            onExerciseFieldsChange(prev.id, {
+                              groupType: "biserie",
+                              groupId: sharedGroupId,
+                            });
+                            onExerciseFieldsChange(item.id, {
+                              blockLabel:
+                                prev.blockLabel || item.blockLabel,
+                              groupType: "biserie",
+                              groupId: sharedGroupId,
+                            });
+                          }
+                        }}
+                        title="Unir con el ejercicio anterior"
+                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-semibold text-neutral-700 hover:border-cap-red hover:text-cap-red cursor-pointer"
+                      >
+                        <Link2 className="h-3.5 w-3.5" />
+                        Unir
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -443,6 +632,20 @@ function SortableDayCard({
                   placeholder="Observaciones o indicaciones..."
                   className="min-h-[40px] w-full rounded-lg border border-neutral-300 px-3 text-sm focus:border-cap-red focus:outline-none"
                 />
+                <input
+                  type="text"
+                  value={item.specialInstructions}
+                  onChange={(e) =>
+                    onExerciseFieldChange(
+                      item.id,
+                      "specialInstructions",
+                      e.target.value
+                    )
+                  }
+                  placeholder="Indicaciones especiales (tempo, pausa, RIR...)"
+                  aria-label="Indicaciones especiales"
+                  className="min-h-[40px] w-full rounded-lg border border-neutral-300 px-3 text-sm focus:border-cap-red focus:outline-none"
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
@@ -464,7 +667,8 @@ function SortableDayCard({
                 </button>
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -480,6 +684,7 @@ function SortableDayCard({
               <tr>
                 <th className="w-8 pl-2 pr-1 py-2.5" />
                 <th className="px-3 py-2.5">Ejercicio</th>
+                <th className="px-2 py-2.5">Bloque / Modalidad</th>
                 <th className="px-2 py-2.5">Objetivo</th>
                 <th className="px-2 py-2.5 text-center">Series</th>
                 <th className="px-2 py-2.5 text-center">Repeticiones</th>
@@ -497,7 +702,7 @@ function SortableDayCard({
                 {day.exercises.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={9}
+                      colSpan={10}
                       className="px-4 py-8 text-center text-sm text-neutral-500"
                     >
                       Este día todavía no tiene ejercicios.{" "}
@@ -511,18 +716,80 @@ function SortableDayCard({
                     </td>
                   </tr>
                 ) : (
-                  day.exercises.map((item) => (
-                    <SortableExerciseRow
-                      key={item.id}
-                      item={item}
-                      onReplaceClick={() => onReplaceExercise(item)}
-                      onFieldChange={(field, value) =>
-                        onExerciseFieldChange(item.id, field, value)
-                      }
-                      onDuplicate={() => onDuplicateExercise(item.id)}
-                      onDelete={() => onDeleteExercise(item.id)}
-                    />
-                  ))
+                  day.exercises.map((item, idx) => {
+                    const prev = idx > 0 ? day.exercises[idx - 1] : null;
+                    const next =
+                      idx < day.exercises.length - 1
+                        ? day.exercises[idx + 1]
+                        : null;
+                    const showBlockRow =
+                      Boolean(item.blockLabel.trim()) &&
+                      item.blockLabel.trim() !==
+                        (prev?.blockLabel.trim() ?? "");
+                    const isLinkedWithAdjacent =
+                      Boolean(item.groupType && item.groupId) &&
+                      ((prev?.groupId === item.groupId &&
+                        prev?.groupType === item.groupType) ||
+                        (next?.groupId === item.groupId &&
+                          next?.groupType === item.groupType));
+
+                    return (
+                      <Fragment key={item.id}>
+                        {showBlockRow && (
+                          <tr className="border-y border-cap-red/30 bg-cap-red-soft/70">
+                            <td
+                              colSpan={10}
+                              className="px-4 py-1.5 font-display text-xs font-extrabold uppercase tracking-wider text-cap-red"
+                            >
+                              {item.blockLabel}
+                            </td>
+                          </tr>
+                        )}
+                        <SortableExerciseRow
+                          item={item}
+                          canLinkPrevious={idx > 0}
+                          isLinkedWithAdjacent={isLinkedWithAdjacent}
+                          onReplaceClick={() => onReplaceExercise(item)}
+                          onFieldChange={(field, value) =>
+                            onExerciseFieldChange(item.id, field, value)
+                          }
+                          onGroupTypeChange={(nextType) =>
+                            onExerciseFieldsChange(item.id, {
+                              groupType: nextType,
+                              groupId: nextType
+                                ? item.groupId || createGroupId()
+                                : "",
+                            })
+                          }
+                          onLinkWithPrevious={() => {
+                            if (!prev) return;
+                            if (prev.groupType && prev.groupId) {
+                              onExerciseFieldsChange(item.id, {
+                                blockLabel:
+                                  prev.blockLabel || item.blockLabel,
+                                groupType: prev.groupType,
+                                groupId: prev.groupId,
+                              });
+                            } else {
+                              const sharedGroupId = createGroupId();
+                              onExerciseFieldsChange(prev.id, {
+                                groupType: "biserie",
+                                groupId: sharedGroupId,
+                              });
+                              onExerciseFieldsChange(item.id, {
+                                blockLabel:
+                                  prev.blockLabel || item.blockLabel,
+                                groupType: "biserie",
+                                groupId: sharedGroupId,
+                              });
+                            }
+                          }}
+                          onDuplicate={() => onDuplicateExercise(item.id)}
+                          onDelete={() => onDeleteExercise(item.id)}
+                        />
+                      </Fragment>
+                    );
+                  })
                 )}
               </tbody>
             </SortableContext>
@@ -670,10 +937,18 @@ export function RoutineEditorPage() {
     setPickerState(null);
 
     if (currentPicker.mode === "add") {
+      const targetDay = routine?.days.find(
+        (d) => d.id === currentPicker.dayId
+      );
+      const lastBlockLabel =
+        targetDay && targetDay.exercises.length > 0
+          ? targetDay.exercises[targetDay.exercises.length - 1].blockLabel
+          : "";
       void editor.addExercise(currentPicker.dayId, {
         exerciseId: exercise.id,
         exerciseNameSnapshot: exercise.name,
         objective: exercise.category,
+        blockLabel: lastBlockLabel,
       });
     } else {
       void editor.replaceExercise(currentPicker.dayId, currentPicker.item.id, {
@@ -690,6 +965,14 @@ export function RoutineEditorPage() {
     value: string
   ) {
     editorRef.current?.updateExerciseField(dayId, itemId, field, value);
+  }
+
+  function handleExerciseFieldsChange(
+    dayId: string,
+    itemId: string,
+    patch: Partial<Pick<SessionExercise, EditableField>>
+  ) {
+    editorRef.current?.updateExerciseFields(dayId, itemId, patch);
   }
 
   function handleDuplicateExercise(dayId: string, itemId: string) {
@@ -967,6 +1250,9 @@ export function RoutineEditorPage() {
                   onExerciseFieldChange={(itemId, field, value) =>
                     handleExerciseFieldChange(day.id, itemId, field, value)
                   }
+                  onExerciseFieldsChange={(itemId, patch) =>
+                    handleExerciseFieldsChange(day.id, itemId, patch)
+                  }
                   onDuplicateExercise={(itemId) =>
                     handleDuplicateExercise(day.id, itemId)
                   }
@@ -980,6 +1266,13 @@ export function RoutineEditorPage() {
           </SortableContext>
         </DndContext>
       </div>
+
+      {/* Block suggestions datalist */}
+      <datalist id="cap-block-suggestions">
+        {SUGGESTED_BLOCK_LABELS.map((label) => (
+          <option key={label} value={label} />
+        ))}
+      </datalist>
 
       {/* Exercise Picker Modal (Add & Replace) */}
       <ExercisePickerModal

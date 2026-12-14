@@ -31,6 +31,9 @@ function makeRoutine(): FullRoutine {
             routineDayId: "day-1",
             exerciseId: "lib-1",
             exerciseNameSnapshot: "Sentadilla",
+            blockLabel: "",
+            groupType: "",
+            groupId: "",
             objective: "Fuerza",
             sets: "4",
             reps: "6",
@@ -45,6 +48,9 @@ function makeRoutine(): FullRoutine {
             routineDayId: "day-1",
             exerciseId: "lib-2",
             exerciseNameSnapshot: "Press Banca",
+            blockLabel: "",
+            groupType: "",
+            groupId: "",
             objective: "Fuerza",
             sets: "4",
             reps: "8",
@@ -81,6 +87,9 @@ function makeFakePersistence(
       routineDayId: dayId,
       exerciseId: input.exerciseId ?? null,
       exerciseNameSnapshot: input.exerciseNameSnapshot ?? "Nuevo",
+      blockLabel: input.blockLabel ?? "",
+      groupType: input.groupType ?? "",
+      groupId: input.groupId ?? "",
       objective: input.objective ?? "",
       sets: input.sets ?? "4",
       reps: input.reps ?? "8",
@@ -95,6 +104,9 @@ function makeFakePersistence(
       routineDayId: dayId,
       exerciseId: patch.exerciseId ?? "lib-1",
       exerciseNameSnapshot: patch.exerciseNameSnapshot ?? "Sentadilla",
+      blockLabel: patch.blockLabel ?? "",
+      groupType: patch.groupType ?? "",
+      groupId: patch.groupId ?? "",
       objective: patch.objective ?? "Fuerza",
       sets: patch.sets ?? "4",
       reps: patch.reps ?? "6",
@@ -267,6 +279,41 @@ describe("createRoutineEditor", () => {
     expect(updated.exerciseNameSnapshot).toBe("Prensa 45°");
     expect(updated.sets).toBe("4");
     expect(updated.reps).toBe("6");
+    expect(editor.getState().saveStatus).toBe("saved");
+  });
+
+  it("updates blockLabel, groupType and groupId atomically via updateExerciseFields", async () => {
+    const persistence = makeFakePersistence();
+    const editor = createRoutineEditor({
+      initialRoutine: makeRoutine(),
+      persistence,
+      debounceMs: 200,
+    });
+
+    editor.updateExerciseFields("day-1", "ex-1", {
+      blockLabel: "BLOQUE 1 - Consultar pesos",
+      groupType: "biserie",
+      groupId: "g1",
+    });
+
+    expect(editor.getState().routine.days[0].exercises[0]).toMatchObject({
+      blockLabel: "BLOQUE 1 - Consultar pesos",
+      groupType: "biserie",
+      groupId: "g1",
+    });
+
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(persistence.updateSessionExercise).toHaveBeenCalledWith(
+      "routine-1",
+      "day-1",
+      "ex-1",
+      {
+        blockLabel: "BLOQUE 1 - Consultar pesos",
+        groupType: "biserie",
+        groupId: "g1",
+      }
+    );
     expect(editor.getState().saveStatus).toBe("saved");
   });
 });

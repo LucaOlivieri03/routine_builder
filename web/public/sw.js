@@ -1,5 +1,13 @@
-const CACHE_NAME = "rutinas-cap-v1";
-const SHELL_ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/cap-logo.svg"];
+const CACHE_NAME = "rutinas-cap-v2";
+const SHELL_ASSETS = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/cap-logo.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

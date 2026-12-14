@@ -27,7 +27,8 @@ export const app = createApp({
   userModule: createUserRoleModule(createDrizzleUserStore(db)),
 });
 
-const port = Number(process.env.PORT ?? 3001);
+const defaultPort = process.env.AMPLIFY_BACKEND_BRANCH_ARN ? 3000 : 3001;
+const port = Number(process.env.PORT ?? defaultPort);
 
 if (process.env.NODE_ENV !== "test") {
   console.log(`API escuchando en http://localhost:${port}`);

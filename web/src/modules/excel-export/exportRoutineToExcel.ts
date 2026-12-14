@@ -1,4 +1,8 @@
 import ExcelJS from "exceljs";
+import {
+  EXERCISE_GROUP_LABELS,
+  groupDayExercises,
+} from "@routine-builder/shared";
 import type { FullRoutine } from "@/modules/routines/types";
 
 const COLORS = {
@@ -6,6 +10,10 @@ const COLORS = {
   navyMedium: "FF2C5282",
   sectionBg: "FFE6EEF8",
   headerBg: "FFEDF2F7",
+  blockBg: "FFFCE7E7",
+  blockText: "FF991B1B",
+  blockBorder: "FFDA251D",
+  groupBg: "FFF1F5F9",
   white: "FFFFFFFF",
   zebraBg: "FFF8FAFC",
   borderLight: "FFCBD5E1",
@@ -14,7 +22,9 @@ const COLORS = {
   textMuted: "FF475569",
 };
 
-const COL_WIDTHS = [32, 22, 10, 14, 13, 13, 34];
+const COL_WIDTHS = [30, 20, 10, 14, 12, 12, 16, 32];
+const LAST_COL = "H";
+const TOTAL_COLS = 8;
 
 function estimateRowHeight(
   texts: string[],
@@ -88,7 +98,7 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
 
   // A. ENCABEZADO PRINCIPAL
   const titleRow = sheet.addRow([routine.name.toUpperCase()]);
-  sheet.mergeCells(`A${titleRow.number}:G${titleRow.number}`);
+  sheet.mergeCells(`A${titleRow.number}:${LAST_COL}${titleRow.number}`);
   titleRow.height = 34;
   const titleCell = titleRow.getCell(1);
   titleCell.font = {
@@ -113,13 +123,15 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     "",
     "Objetivo:",
     routine.goal || "—",
+    "",
     "Fecha:",
     formatDate(routine.createdAt),
   ]);
   sheet.mergeCells(`B${metaRow1.number}:C${metaRow1.number}`);
+  sheet.mergeCells(`E${metaRow1.number}:F${metaRow1.number}`);
   metaRow1.height = 24;
 
-  [1, 4, 6].forEach((colIdx) => {
+  [1, 4, 7].forEach((colIdx) => {
     const cell = metaRow1.getCell(colIdx);
     cell.font = {
       name: "Calibri",
@@ -135,7 +147,7 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
   });
 
-  [2, 5, 7].forEach((colIdx) => {
+  [2, 5, 8].forEach((colIdx) => {
     const cell = metaRow1.getCell(colIdx);
     cell.font = {
       name: "Calibri",
@@ -155,12 +167,12 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     };
   });
 
-  for (let c = 1; c <= 7; c++) metaRow1.getCell(c).border = THIN_BORDER;
+  for (let c = 1; c <= TOTAL_COLS; c++) metaRow1.getCell(c).border = THIN_BORDER;
 
   // B. ENTRADA EN CALOR
   sheet.addRow([]).height = 8;
   const warmupHeader = sheet.addRow(["ENTRADA EN CALOR"]);
-  sheet.mergeCells(`A${warmupHeader.number}:G${warmupHeader.number}`);
+  sheet.mergeCells(`A${warmupHeader.number}:${LAST_COL}${warmupHeader.number}`);
   warmupHeader.height = 24;
   warmupHeader.getCell(1).font = {
     name: "Calibri",
@@ -178,12 +190,12 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     horizontal: "left",
     indent: 1,
   };
-  for (let c = 1; c <= 7; c++) warmupHeader.getCell(c).border = THIN_BORDER;
+  for (let c = 1; c <= TOTAL_COLS; c++) warmupHeader.getCell(c).border = THIN_BORDER;
 
   const warmupText =
     routine.warmupNotes.trim() || "Sin indicaciones de entrada en calor.";
   const warmupBody = sheet.addRow([warmupText]);
-  sheet.mergeCells(`A${warmupBody.number}:G${warmupBody.number}`);
+  sheet.mergeCells(`A${warmupBody.number}:${LAST_COL}${warmupBody.number}`);
   warmupBody.height = estimateMergedBlockHeight(warmupText, 32);
   warmupBody.getCell(1).font = {
     name: "Calibri",
@@ -201,12 +213,12 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     wrapText: true,
     indent: 1,
   };
-  for (let c = 1; c <= 7; c++) warmupBody.getCell(c).border = THIN_BORDER;
+  for (let c = 1; c <= TOTAL_COLS; c++) warmupBody.getCell(c).border = THIN_BORDER;
 
   // C. ANOTACIONES GENERALES
   sheet.addRow([]).height = 8;
   const notesHeader = sheet.addRow(["ANOTACIONES GENERALES"]);
-  sheet.mergeCells(`A${notesHeader.number}:G${notesHeader.number}`);
+  sheet.mergeCells(`A${notesHeader.number}:${LAST_COL}${notesHeader.number}`);
   notesHeader.height = 24;
   notesHeader.getCell(1).font = {
     name: "Calibri",
@@ -224,12 +236,12 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     horizontal: "left",
     indent: 1,
   };
-  for (let c = 1; c <= 7; c++) notesHeader.getCell(c).border = THIN_BORDER;
+  for (let c = 1; c <= TOTAL_COLS; c++) notesHeader.getCell(c).border = THIN_BORDER;
 
   const generalText =
     routine.generalNotes.trim() || "Sin anotaciones generales.";
   const notesBody = sheet.addRow([generalText]);
-  sheet.mergeCells(`A${notesBody.number}:G${notesBody.number}`);
+  sheet.mergeCells(`A${notesBody.number}:${LAST_COL}${notesBody.number}`);
   notesBody.height = estimateMergedBlockHeight(generalText, 32);
   notesBody.getCell(1).font = {
     name: "Calibri",
@@ -247,7 +259,7 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     wrapText: true,
     indent: 1,
   };
-  for (let c = 1; c <= 7; c++) notesBody.getCell(c).border = THIN_BORDER;
+  for (let c = 1; c <= TOTAL_COLS; c++) notesBody.getCell(c).border = THIN_BORDER;
 
   // D. DÍAS DE ENTRENAMIENTO
   const TABLE_HEADERS = [
@@ -257,6 +269,7 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
     "REPETICIONES",
     "DESCANSO",
     "PESO",
+    "MODALIDAD",
     "OBSERVACIONES",
   ];
 
@@ -268,7 +281,7 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
       : `DÍA ${dayIndex + 1} — ${day.name.toUpperCase()}`;
 
     const dayRow = sheet.addRow([dayLabel]);
-    sheet.mergeCells(`A${dayRow.number}:G${dayRow.number}`);
+    sheet.mergeCells(`A${dayRow.number}:${LAST_COL}${dayRow.number}`);
     dayRow.height = 26;
     dayRow.getCell(1).font = {
       name: "Calibri",
@@ -303,7 +316,7 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
       };
       cell.alignment = {
         vertical: "middle",
-        horizontal: colNumber >= 3 && colNumber <= 6 ? "center" : "left",
+        horizontal: colNumber >= 3 && colNumber <= 7 ? "center" : "left",
         wrapText: true,
       };
       cell.border = {
@@ -314,7 +327,7 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
 
     if (day.exercises.length === 0) {
       const emptyRow = sheet.addRow(["Sin ejercicios cargados en este día"]);
-      sheet.mergeCells(`A${emptyRow.number}:G${emptyRow.number}`);
+      sheet.mergeCells(`A${emptyRow.number}:${LAST_COL}${emptyRow.number}`);
       emptyRow.height = 22;
       emptyRow.getCell(1).font = {
         name: "Calibri",
@@ -327,50 +340,117 @@ export function buildRoutineWorkbook(routine: FullRoutine): ExcelJS.Workbook {
         horizontal: "left",
         indent: 1,
       };
-      for (let c = 1; c <= 7; c++) emptyRow.getCell(c).border = THIN_BORDER;
+      for (let c = 1; c <= TOTAL_COLS; c++) emptyRow.getCell(c).border = THIN_BORDER;
       return;
     }
 
-    day.exercises.forEach((ex, idx) => {
-      const combinedNotes = [ex.notes, ex.specialInstructions]
-        .map((s) => s?.trim())
-        .filter(Boolean)
-        .join("\n");
+    const blockSections = groupDayExercises(day.exercises);
+    let visualRowIndex = 0;
 
-      const values = [
-        ex.exerciseNameSnapshot,
-        ex.objective || "",
-        ex.sets || "",
-        ex.reps || "",
-        ex.rest || "",
-        ex.weight || "",
-        combinedNotes,
-      ];
-
-      const row = sheet.addRow(values);
-      row.height = estimateRowHeight(values, COL_WIDTHS, 24, 15);
-      const fillArgb = idx % 2 === 1 ? COLORS.zebraBg : COLORS.white;
-
-      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-        cell.font = {
+    for (const section of blockSections) {
+      if (section.blockLabel) {
+        const blockRow = sheet.addRow([section.blockLabel.toUpperCase()]);
+        sheet.mergeCells(`A${blockRow.number}:${LAST_COL}${blockRow.number}`);
+        blockRow.height = 22;
+        blockRow.getCell(1).font = {
           name: "Calibri",
           size: 10,
-          bold: colNumber === 1,
-          color: { argb: COLORS.textDark },
+          bold: true,
+          color: { argb: COLORS.blockText },
         };
-        cell.fill = {
+        blockRow.getCell(1).fill = {
           type: "pattern",
           pattern: "solid",
-          fgColor: { argb: fillArgb },
+          fgColor: { argb: COLORS.blockBg },
         };
-        cell.alignment = {
+        blockRow.getCell(1).alignment = {
           vertical: "middle",
-          horizontal: colNumber >= 3 && colNumber <= 6 ? "center" : "left",
-          wrapText: true,
+          horizontal: "left",
+          indent: 1,
         };
-        cell.border = THIN_BORDER;
-      });
-    });
+        for (let c = 1; c <= TOTAL_COLS; c++) {
+          blockRow.getCell(c).border = {
+            ...THIN_BORDER,
+            top: { style: "thin", color: { argb: COLORS.blockBorder } },
+            bottom: { style: "thin", color: { argb: COLORS.blockBorder } },
+          };
+        }
+      }
+
+      for (const cluster of section.groups) {
+        const modalityLabel = cluster.groupType
+          ? EXERCISE_GROUP_LABELS[cluster.groupType]
+          : "";
+        let firstClusterRow = 0;
+        let lastClusterRow = 0;
+
+        cluster.items.forEach((ex, clusterIdx) => {
+          const combinedNotes = [ex.notes, ex.specialInstructions]
+            .map((s) => s?.trim())
+            .filter(Boolean)
+            .join("\n");
+
+          const values = [
+            ex.exerciseNameSnapshot,
+            ex.objective || "",
+            ex.sets || "",
+            ex.reps || "",
+            ex.rest || "",
+            ex.weight || "",
+            clusterIdx === 0 ? modalityLabel : "",
+            combinedNotes,
+          ];
+
+          const row = sheet.addRow(values);
+          if (clusterIdx === 0) firstClusterRow = row.number;
+          lastClusterRow = row.number;
+
+          row.height = estimateRowHeight(values, COL_WIDTHS, 24, 15);
+          const fillArgb =
+            visualRowIndex % 2 === 1 ? COLORS.zebraBg : COLORS.white;
+          visualRowIndex += 1;
+
+          row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            const isModalityCol = colNumber === 7;
+            cell.font = {
+              name: "Calibri",
+              size: 10,
+              bold: colNumber === 1 || (isModalityCol && Boolean(modalityLabel)),
+              color: {
+                argb:
+                  isModalityCol && modalityLabel
+                    ? COLORS.navyDark
+                    : COLORS.textDark,
+              },
+            };
+            cell.fill = {
+              type: "pattern",
+              pattern: "solid",
+              fgColor: {
+                argb:
+                  isModalityCol && modalityLabel ? COLORS.groupBg : fillArgb,
+              },
+            };
+            cell.alignment = {
+              vertical: "middle",
+              horizontal:
+                colNumber >= 3 && colNumber <= 7 ? "center" : "left",
+              wrapText: true,
+            };
+            cell.border = THIN_BORDER;
+          });
+        });
+
+        if (
+          cluster.items.length > 1 &&
+          modalityLabel &&
+          firstClusterRow > 0 &&
+          lastClusterRow > firstClusterRow
+        ) {
+          sheet.mergeCells(`G${firstClusterRow}:G${lastClusterRow}`);
+        }
+      }
+    }
   });
 
   return workbook;

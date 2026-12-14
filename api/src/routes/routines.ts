@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
+import { EXERCISE_GROUP_TYPES } from "@routine-builder/shared";
 import { db } from "../db/index.js";
 import {
   requireAuth,
@@ -45,6 +46,9 @@ export const reorderSchema = z.object({
 export const createSessionExerciseSchema = z.object({
   exerciseId: z.string().uuid().optional().nullable(),
   exerciseNameSnapshot: z.string().trim().min(1).optional(),
+  blockLabel: z.string().optional().default(""),
+  groupType: z.enum(EXERCISE_GROUP_TYPES).optional().default(""),
+  groupId: z.string().optional().default(""),
   objective: z.string().optional().default(""),
   sets: z.string().optional().default("4"),
   reps: z.string().optional().default("8-10"),
@@ -57,6 +61,9 @@ export const createSessionExerciseSchema = z.object({
 export const updateSessionExerciseSchema = z.object({
   exerciseId: z.string().uuid().optional().nullable(),
   exerciseNameSnapshot: z.string().trim().min(1).optional(),
+  blockLabel: z.string().optional(),
+  groupType: z.enum(EXERCISE_GROUP_TYPES).optional(),
+  groupId: z.string().optional(),
   objective: z.string().optional(),
   sets: z.string().optional(),
   reps: z.string().optional(),

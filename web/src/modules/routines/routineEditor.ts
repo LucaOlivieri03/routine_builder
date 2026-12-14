@@ -9,6 +9,9 @@ import type {
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 export type EditableExerciseField =
+  | "blockLabel"
+  | "groupType"
+  | "groupId"
   | "objective"
   | "sets"
   | "reps"
@@ -30,6 +33,9 @@ export type RoutineMetadataPatch = Partial<{
 export interface SessionExercisePatch {
   exerciseId?: string | null;
   exerciseNameSnapshot?: string;
+  blockLabel?: string;
+  groupType?: SessionExercise["groupType"];
+  groupId?: string;
   objective?: string;
   sets?: string;
   reps?: string;
@@ -500,6 +506,62 @@ export function createRoutineEditor({
                         item.id === itemId
                           ? { ...item, [field]: prevValue }
                           : item
+                      ),
+                    }
+                  : d
+              ),
+            };
+          }
+          throw err;
+        }
+      });
+    },
+
+    updateExerciseFields(
+      dayId: string,
+      itemId: string,
+      patch: Partial<Pick<SessionExercise, EditableExerciseField>>
+    ) {
+      const key = `ex-${itemId}-group`;
+      const version = nextVersion(key);
+      const prevItem = routine.days
+        .find((d) => d.id === dayId)
+        ?.exercises.find((e) => e.id === itemId);
+
+      routine = {
+        ...routine,
+        days: routine.days.map((d) =>
+          d.id === dayId
+            ? {
+                ...d,
+                exercises: d.exercises.map((item) =>
+                  item.id === itemId ? { ...item, ...patch } : item
+                ),
+              }
+            : d
+        ),
+      };
+      emit();
+
+      const routineId = routine.id;
+      scheduleDebounced(key, async () => {
+        try {
+          await persistence.updateSessionExercise(
+            routineId,
+            dayId,
+            itemId,
+            patch
+          );
+        } catch (err) {
+          if (isCurrentVersion(key, version) && prevItem) {
+            routine = {
+              ...routine,
+              days: routine.days.map((d) =>
+                d.id === dayId
+                  ? {
+                      ...d,
+                      exercises: d.exercises.map((item) =>
+                        item.id === itemId ? prevItem : item
                       ),
                     }
                   : d
