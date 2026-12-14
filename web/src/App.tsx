@@ -42,7 +42,28 @@ function ProtectedRoutes() {
     };
   }, [refetch]);
 
-  const liveUser = parseSessionUser(session?.user);
+  const rawUser = session?.user as
+    | { id?: unknown; name?: unknown; email?: unknown; role?: unknown }
+    | undefined;
+  const rawUserId = rawUser?.id;
+  const rawUserName = rawUser?.name;
+  const rawUserEmail = rawUser?.email;
+  const rawUserRole = rawUser?.role;
+
+  const liveUser = useMemo(
+    () =>
+      parseSessionUser(
+        rawUserId !== undefined
+          ? {
+              id: rawUserId,
+              name: rawUserName,
+              email: rawUserEmail,
+              role: rawUserRole,
+            }
+          : undefined
+      ),
+    [rawUserId, rawUserName, rawUserEmail, rawUserRole]
+  );
 
   const resolved = resolveSessionWithOfflineFallback({
     sessionUser: liveUser,
@@ -55,10 +76,18 @@ function ProtectedRoutes() {
     if (isPending) return;
     if (liveUser) {
       const saved = offlineSessionStore.save(liveUser);
-      setCachedSession(saved);
+      setCachedSession((prev) =>
+        prev &&
+        prev.user.id === saved.user.id &&
+        prev.user.name === saved.user.name &&
+        prev.user.email === saved.user.email &&
+        prev.user.role === saved.user.role
+          ? prev
+          : saved
+      );
     } else if (resolved.shouldClearCache) {
       offlineSessionStore.clear();
-      setCachedSession(null);
+      setCachedSession((prev) => (prev === null ? prev : null));
     }
   }, [isPending, liveUser, resolved.shouldClearCache, offlineSessionStore]);
 

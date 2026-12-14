@@ -18,6 +18,7 @@ export function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(true);
+  const { refetch: refetchSession } = authClient.useSession();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -78,6 +79,7 @@ export function AuthPage() {
         }
       }
 
+      await refetchSession();
       navigate("/", { replace: true });
     } catch {
       setError("Error de conexión con el servidor. Intentá nuevamente.");
