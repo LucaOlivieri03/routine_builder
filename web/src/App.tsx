@@ -1,8 +1,14 @@
+import { useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { parseSessionUser } from "@routine-builder/shared";
 import { authClient } from "@/lib/auth-client";
 import { AppShell } from "@/components/AppShell";
+import {
+  createOfflineSessionStore,
+  resolveSessionWithOfflineFallback,
+  type CachedOfflineSession,
+} from "@/modules/athlete-offline/athleteOfflineModule";
 import { AthleteRoutinesPage } from "@/pages/AthleteRoutinesPage";
 import { AuthPage } from "@/pages/AuthPage";
 import { DashboardPage } from "@/pages/DashboardPage";
@@ -12,9 +18,55 @@ import { RoutinesPage } from "@/pages/RoutinesPage";
 import { UsersPage } from "@/pages/UsersPage";
 
 function ProtectedRoutes() {
-  const { data: session, isPending } = authClient.useSession();
+  const offlineSessionStore = useMemo(() => createOfflineSessionStore(), []);
+  const { data: session, isPending, error, refetch } = authClient.useSession();
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine
+  );
+  const [cachedSession, setCachedSession] =
+    useState<CachedOfflineSession | null>(() => offlineSessionStore.load());
 
-  if (isPending) {
+  useEffect(() => {
+    function handleOnline() {
+      setIsOnline(true);
+      void refetch();
+    }
+    function handleOffline() {
+      setIsOnline(false);
+    }
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [refetch]);
+
+  const liveUser = parseSessionUser(session?.user);
+
+  const resolved = resolveSessionWithOfflineFallback({
+    sessionUser: liveUser,
+    error,
+    isOnline,
+    cachedSession,
+  });
+
+  useEffect(() => {
+    if (isPending) return;
+    if (liveUser) {
+      const saved = offlineSessionStore.save(liveUser);
+      setCachedSession(saved);
+    } else if (resolved.shouldClearCache) {
+      offlineSessionStore.clear();
+      setCachedSession(null);
+    }
+  }, [isPending, liveUser, resolved.shouldClearCache, offlineSessionStore]);
+
+  // If offline at startup with a cached athlete session, avoid blocking on a hanging network check.
+  const canBypassPendingOffline =
+    isPending && !isOnline && cachedSession?.user.role === "athlete";
+
+  if (isPending && !canBypassPendingOffline) {
     return (
       <div className="min-h-screen flex items-center justify-center gap-2 text-sm text-neutral-600">
         <Loader2 className="h-5 w-5 animate-spin text-cap-red" />
@@ -23,7 +75,10 @@ function ProtectedRoutes() {
     );
   }
 
-  const user = parseSessionUser(session?.user);
+  const user = canBypassPendingOffline
+    ? (cachedSession?.user ?? null)
+    : resolved.user;
+
   if (!user) {
     return <Navigate to="/auth" replace />;
   }

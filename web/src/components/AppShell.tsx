@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { authClient, type AppUser } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
+import { createOfflineSessionStore } from "@/modules/athlete-offline/athleteOfflineModule";
 
 interface AppShellProps {
   user: AppUser;
@@ -36,7 +37,12 @@ export function AppShell({ user, children }: AppShellProps) {
       ];
 
   async function handleLogout() {
-    await authClient.signOut();
+    createOfflineSessionStore().clear();
+    try {
+      await authClient.signOut();
+    } catch {
+      // Even if offline, local session cache is cleared and user leaves protected routes
+    }
     navigate("/auth", { replace: true });
   }
 
