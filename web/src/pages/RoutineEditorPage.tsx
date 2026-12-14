@@ -156,13 +156,25 @@ function SortableExerciseRow({
         />
       </td>
       <td className="min-w-[180px] px-1.5 py-2 align-middle">
-        <input
-          type="text"
-          value={item.notes}
-          onChange={(e) => onFieldChange("notes", e.target.value)}
-          placeholder="Indicaciones o técnica..."
-          className="w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-neutral-700 hover:border-neutral-200 focus:border-cap-red focus:bg-white focus:outline-none"
-        />
+        <div className="space-y-1">
+          <input
+            type="text"
+            value={item.notes}
+            onChange={(e) => onFieldChange("notes", e.target.value)}
+            placeholder="Indicaciones o técnica..."
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-neutral-700 hover:border-neutral-200 focus:border-cap-red focus:bg-white focus:outline-none"
+          />
+          <input
+            type="text"
+            value={item.specialInstructions}
+            onChange={(e) =>
+              onFieldChange("specialInstructions", e.target.value)
+            }
+            placeholder="Indicaciones especiales (tempo, pausa, RIR...)"
+            aria-label="Indicaciones especiales"
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xs text-neutral-600 placeholder:text-neutral-400 hover:border-neutral-200 focus:border-cap-red focus:bg-white focus:outline-none"
+          />
+        </div>
       </td>
       <td className="w-20 pr-2 py-2 align-middle text-right whitespace-nowrap">
         <button
@@ -441,6 +453,20 @@ function SortableDayCard({
                     onExerciseFieldChange(item.id, "notes", e.target.value)
                   }
                   placeholder="Observaciones o indicaciones..."
+                  className="min-h-[40px] w-full rounded-lg border border-neutral-300 px-3 text-sm focus:border-cap-red focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={item.specialInstructions}
+                  onChange={(e) =>
+                    onExerciseFieldChange(
+                      item.id,
+                      "specialInstructions",
+                      e.target.value
+                    )
+                  }
+                  placeholder="Indicaciones especiales (tempo, pausa, RIR...)"
+                  aria-label="Indicaciones especiales"
                   className="min-h-[40px] w-full rounded-lg border border-neutral-300 px-3 text-sm focus:border-cap-red focus:outline-none"
                 />
               </div>
